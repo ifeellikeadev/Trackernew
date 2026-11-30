@@ -53,6 +53,8 @@ companies:
   - München
   - Ottobrunn
   - Taufkirchen
+  source_seconds: 240
+  max_pages: 35
 - name: Siemens Healthineers
   city: Munich
   careers_url: https://jobs.siemens-healthineers.com/careers
@@ -948,15 +950,15 @@ companies:
   - Taufkirchen
 - name: DB Schenker
   city: Munich
-  careers_url: https://www.dsv.com/en/careers/job-areas/it
-  ats: auto
+  careers_url: https://www.dsv.com/de-de/karriere/stellenangebote
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -1616,7 +1618,7 @@ companies:
   - Taufkirchen
 - name: Wacker Neuson
   city: Munich
-  careers_url: https://wackerneusongroup.com/karriere/wacker-neuson-als-arbeitgeber
+  careers_url: https://jobs.wackerneusongroup.com/Jobs?CustomFunction=CheckMarket
   ats: public_board
   board_token: ''
   enabled: true
@@ -1624,7 +1626,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -2049,14 +2051,14 @@ companies:
 - name: EDAG Group
   city: Munich
   careers_url: https://www.edag.com/de/karriere/stellenanzeigen
-  ats: workable
-  board_token: edag-uk
+  ats: public_board
+  board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -2064,6 +2066,7 @@ companies:
   - München
   - Ottobrunn
   - Taufkirchen
+  max_pages: 35
 - name: IAV
   city: Munich
   careers_url: https://career.iav.com/en
@@ -3956,7 +3959,7 @@ companies:
   - Taufkirchen
 - name: Tangany
   city: Munich
-  careers_url: https://join.com/en/features/paid-job-advertising
+  careers_url: https://join.com/companies/tangany
   ats: public_board
   board_token: ''
   enabled: true
@@ -3964,7 +3967,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -5360,7 +5363,7 @@ companies:
   - Taufkirchen
 - name: Retorio GmbH
   city: Munich
-  careers_url: https://join.com/en/features/paid-job-advertising
+  careers_url: https://join.com/companies/retoriocom
   ats: public_board
   board_token: ''
   enabled: true
@@ -5368,7 +5371,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
