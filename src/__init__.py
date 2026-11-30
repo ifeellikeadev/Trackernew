@@ -1068,7 +1068,9 @@ def propose(name, url, priority=2, sectors=None, seconds=90, configured=None):
         def discover():
             direct = platform_from_url(url)
             return direct if direct[0] else discover_real_careers_url(url)
-        detected = budget.call(discover, default=(None, None, None), phase='discovery')
+        detected = ((None, None, None) if configured and configured.get('careers_url') == url
+                    and configured.get('ats') not in (None, '', 'auto') else
+                    budget.call(discover, default=(None, None, None), phase='discovery'))
         final, platform, token = detected or (None, None, None)
         entry.update(careers_url=final or url, ats=platform or entry['ats'], board_token=token or entry['board_token'])
         jobs = budget.call(scrape_company, entry, default=None, phase='listing')
@@ -1682,7 +1684,8 @@ def next_public_control(context):
                'button[aria-label*="nächste" i]','a[aria-label*="nächste" i]',
                'button:has-text("Load more")','button:has-text("Show more jobs")','button:has-text("Mehr Stellen")',
                'button:has-text("Show more jobs")','button:has-text("Mehr Jobs anzeigen")','button:has-text("Mehr laden")','button:has-text("Next")','a:has-text("Next")',
-               'button:has-text("Weiter")','a:has-text("Weiter")','a:has-text("Nächste")']
+               'button:has-text("Weiter")','a:has-text("Weiter")','a:has-text("Nächste")',
+               'button:has-text("Mehr anzeigen")','button:has-text("Weitere Stellen anzeigen")']
     for selector in selectors:
         try:
             found=context.locator(selector)
@@ -1690,7 +1693,7 @@ def next_public_control(context):
                 item=found.nth(i)
                 if ':has-text(' in selector:
                     label=clean_label(item.inner_text())
-                    if not re.fullmatch(r'(?:Load more|Show more jobs|Mehr Stellen|Mehr Jobs anzeigen|Mehr laden|Next(?: page)?|Weiter|Nächste(?: Seite)?)(?:\s*[>»›→]+)?',label,re.I):continue
+                    if not re.fullmatch(r'(?:Load more|Show more jobs|Mehr Stellen|Mehr Jobs anzeigen|Mehr laden|Mehr anzeigen|Weitere Stellen anzeigen|Next(?: page)?|Weiter|Nächste(?: Seite)?)(?:\s*[>»›→]+)?',label,re.I):continue
                 if item.is_visible() and item.is_enabled() and item.get_attribute('aria-disabled')!='true' and item.get_attribute('disabled') is None:
                     return item
         except Exception:continue
@@ -1701,7 +1704,7 @@ def coverage_source(name, url):
     """Verified public listing routes; no guessed API tokens or workplace claims."""
     host=urlparse(url).hostname or '';name=name.casefold().strip()
     if name=='siemens' and host=='jobs.siemens.com':return 'https://jobs.siemens.com/de_DE/externaljobs/SearchJobs'
-    if name in ('yoummday', 'yoummday gmbh') and (host.endswith('.personio.de') or host.endswith('.personio.com') or host in ('www.yoummday.com','yoummday.com')):return 'https://www.yoummday.com/de/jobs/'
+    if name in ('yoummday', 'yoummday gmbh') and (host.endswith('.personio.de') or host.endswith('.personio.com') or host in ('www.yoummday.com','yoummday.com')):return 'https://www.yoummday.com/jobs/'
     if name=='allianz' and host=='careers.allianz.com' and 'search-results' not in urlparse(url).path:return 'https://careers.allianz.com/global/en/search-results'
     return None
 
@@ -1776,8 +1779,55 @@ def bsh_cards(html,url):
                 break
     return dedupe(out)
 
+def repaired_board_cards(html, url):
+    """Use employer-specific, observed public detail routes. Never infer a town."""
+    host = urlparse(url).hostname or ''
+    if host not in ('jobs.siemens-energy.com', 'stellenangebote.vkb.de', 'www.swm.de',
+                    'jobs.gema.de', 'recruiting.goldingcapital.com', 'join.com'):
+        return []
+    jobs = []
+    for a in BeautifulSoup(html, 'html.parser').select('a[href]'):
+        target = urljoin(url, a['href']); route = urlparse(target); query = parse_qs(route.query)
+        if route.hostname != host or not is_vacancy_url(target):continue
+        path = route.path
+        if host == 'www.swm.de':
+            jobid = query.get('id', [''])[0]
+            if path.rstrip('/') != '/karriere/jobboerse' or not jobid.isdigit():continue
+            # The numeric ID is the stable link; decorative bare-slug parameters vary.
+            target = urlunparse(route._replace(query=urlencode({'id':jobid}),fragment=''))
+        elif host == 'jobs.siemens-energy.com':
+            m = re.fullmatch(r'/[^/]+/jobs/FolderDetail/[^/]+/(\d+)/?',path,re.I)
+            jobid = m[1] if m else query.get('folderId',[''])[0] if path.endswith('/jobs/FolderDetail') else ''
+            if not jobid.isdigit():continue
+        else:
+            patterns = {
+                'stellenangebote.vkb.de':r'/offene-stellen/[^/]+/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/?',
+                'jobs.gema.de':r'/jobportal/gema/viewAusschreibung/(\d{4}-\d+)\.html',
+                'recruiting.goldingcapital.com':r'/[^/]+-j(\d+)\.html',
+                'join.com':r'/companies/luxera-energy/(\d+)-[^/]+/?',
+            }
+            m=re.fullmatch(patterns[host],path,re.I)
+            if not m:continue
+            jobid=m[1]
+        if _same_posting(target,url) and (host != 'www.swm.de' or query.get('id') == parse_qs(urlparse(url).query).get('id')):
+            continue
+        heading=a.select_one('h2,h3,h4,h5,[itemprop="title"],.job-title')
+        lines=list(a.stripped_strings)
+        explicit=a.select_one('[itemprop="jobLocation"],.job-location,.jobLocation,.location,[data-testid="job-location"]')
+        title=clean_label(heading.get_text(' ',strip=True) if heading else (lines[0] if lines else ''))
+        loc=clean_label(explicit.get('content') or explicit.get_text(' ',strip=True)) if explicit else ''
+        if host=='www.swm.de' and not loc:
+            # The listing explicitly puts workplace last in the slash-separated metadata line.
+            info=next((x for x in lines if re.search(r'/\s*(?:Unbefristet|Befristet)\s*/',x,re.I)), '')
+            if info:loc=info.rsplit('/',1)[-1].strip()
+        if not usable_title(title):continue
+        jobs.append(dict(title=title,url=target,location=loc,description='',posted_date='',
+                         _extraction='official_board_card_unverified'))
+    return dedupe(jobs)
+
+
 def extract_page(html,url):
-    out=bsh_cards(html,url)+employer_cards(html,url)+structured_jobs(html,url)+embedded_jobs(html,url)+bmw_cards(html,url)+priority_cards(html,url)+coverage_cards(html,url)
+    out=repaired_board_cards(html,url)+bsh_cards(html,url)+employer_cards(html,url)+structured_jobs(html,url)+embedded_jobs(html,url)+bmw_cards(html,url)+priority_cards(html,url)+coverage_cards(html,url)
     soup=BeautifulSoup(html,'html.parser');base=document_base(soup,url)
     for a in soup.find_all('a',href=True):
         target=resolve_job_url(base,a['href']);q=parse_qs(urlparse(target).query)
@@ -1834,7 +1884,9 @@ def extract_page(html,url):
 
 def next_link(html,url):
     numeric=[]
-    raw_offset=parse_qs(urlparse(url).query).get("startrow",["0"])[0]
+    parsed_url=urlparse(url)
+    offset_key='folderOffset' if parsed_url.hostname=='jobs.siemens-energy.com' else 'startrow'
+    raw_offset=parse_qs(parsed_url.query).get(offset_key,["0"])[0]
     current_offset=int(raw_offset) if raw_offset.isdigit() else 0
     soup=BeautifulSoup(html,'html.parser')
     for a in soup.find_all('a',href=True):
@@ -1846,8 +1898,8 @@ def next_link(html,url):
     for a in soup.select('a[href]'):
         if a.get('aria-disabled')=='true' or 'disabled' in a.get('class',[]):continue
         target=urljoin(url,a['href']);parsed=urlparse(target);query=parse_qs(parsed.query)
-        if parsed.hostname!=urlparse(url).hostname or parsed.path!=urlparse(url).path:continue
-        value=query.get('startrow',[''])[0]
+        if parsed.hostname!=parsed_url.hostname or parsed.path.rstrip('/').casefold()!=parsed_url.path.rstrip('/').casefold():continue
+        value=query.get(offset_key,[''])[0]
         if value.isdigit() and int(value)>current_offset:numeric.append((int(value),target))
     return min(numeric)[1] if numeric else None
 
@@ -2991,6 +3043,7 @@ def scrape_celonis(company_name, careers_url):
         location = row.get('groupedLocation')
         jobs[job_id] = dict(title=title.strip(), location=location.strip() if isinstance(location, str) else '',
                             url='https://careers.celonis.com/join-us/open-positions/job-detail?jobId=' + job_id,
+                            _detail_api_url='https://boards-api.greenhouse.io/v1/boards/celonis/jobs/' + job_id,
                             description='', posted_date='', _extraction='celonis_jobs_feed')
     total = payload.get('total')
     # An edit timestamp is not an original posting date. Leave posted_date for detail lookup.
@@ -3154,13 +3207,22 @@ def _job_page_evidence(soup, source):
     descriptions = [plain(unescape(node.get('content') or node.decode_contents())) for node in soup.select(selectors)
                     if not node.find_parent(['nav','aside','footer','header'])]
     label = r'(?:date posted|posting date|published(?: on)?|posted(?: on)?|veröffentlicht(?: am)?|veröffentlichungsdatum|startdatum der ausschreibung|ausschreibungsbeginn)'
+    route=urlparse(source)
+    gh_job=(route.hostname in ('job-boards.eu.greenhouse.io','boards.eu.greenhouse.io',
+                              'job-boards.greenhouse.io','boards.greenhouse.io')
+            and re.fullmatch(r'/[^/]+/jobs/\d+/?',route.path))
+    if gh_job:
+        for node in soup.select('#content, .job__description, [data-testid="job-description"]'):
+            if node.find_parent(['nav','aside','footer','header','form']) or node.find(['form','input']):continue
+            descriptions.append(node.get_text(' ',strip=True))
     description = max((value for value in descriptions if usable_description(value)), key=len, default='')
     if not description:
         # A visible, explicitly labelled role section may exist without schema markup.
-        headings = soup.select('main h2,main h3,article h2,article h3')
+        headings = soup.select('h2,h3' if gh_job else 'main h2,main h3,article h2,article h3')
         parts = []
         for heading in headings:
-            if not re.fullmatch(r'(?:your (?:tasks|responsibilities|profile|qualifications)|responsibilities|requirements|qualifications|what you(?: will|.ll) do|deine aufgaben|ihre aufgaben|dein profil|ihr profil|was du mitbringst|was sie mitbringen)', heading.get_text(' ',strip=True), re.I):continue
+            if heading.find_parent(['nav','aside','footer','header','form']):continue
+            if not re.fullmatch(r'(?:your (?:tasks|responsibilities|profile|qualifications)|(?:key )?responsibilities|requirements|qualifications|what you(?: will|.ll) do|deine aufgaben|ihre aufgaben|dein profil|ihr profil|was du mitbringst|was sie mitbringen)' if not gh_job else r'(?:job description|(?:key )?responsibilities|requirements|qualifications|about you|your role)', heading.get_text(' ',strip=True), re.I):continue
             for node in heading.next_siblings:
                 if getattr(node,'name',None) in ('h1','h2','h3','footer','nav'):break
                 if getattr(node,'name',None) in ('p','ul','ol','dl'):
@@ -3232,6 +3294,20 @@ def fetch_job_details(url):
             details['posted_date']=date
             stamp_date(details,date,'published',source=url)
         return details,description
+    gh_api = re.fullmatch(r'/v1/boards/celonis/jobs/(\d+)/?',urlparse(url).path)
+    if host=='boards-api.greenhouse.io' and gh_api:
+        try:data=resp.json()
+        except (ValueError,TypeError):return {},''
+        if not isinstance(data,dict) or str(data.get('id'))!=gh_api[1]:return {},''
+        desc=plain(html_lib.unescape(data.get('content') or ''))
+        loc=data.get('location')
+        details=dict(title=plain(data.get('title')),description=desc,
+                     location=loc.get('name','') if isinstance(loc,dict) else '')
+        raw=data.get('first_published')
+        if isinstance(raw,str) and raw:
+            details['posted_date']=normalize_fresh_posted(raw)
+            stamp_date(details,raw,'first_published',source=url)
+        return details,desc
     if urlparse(url).hostname == 'api.smartrecruiters.com':
         data = resp.json()
         sections = (data.get('jobAd') or {}).get('sections') or {}
