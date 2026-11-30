@@ -1258,15 +1258,15 @@ companies:
   - Taufkirchen
 - name: Egym
   city: Munich
-  careers_url: https://egym.com/de/karriere
-  ats: auto
+  careers_url: https://egym.com/int/jobs
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -1420,15 +1420,15 @@ companies:
   - Taufkirchen
 - name: Blickfeld
   city: Munich
-  careers_url: https://www.blickfeld.com/careers/
-  ats: auto
-  board_token: ''
+  careers_url: https://blickfeld.jobs.personio.de/
+  ats: personio
+  board_token: blickfeld
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -1744,15 +1744,15 @@ companies:
   - Taufkirchen
 - name: Siltronic
   city: Munich
-  careers_url: https://www.siltronic.com/en/career.html
-  ats: auto
+  careers_url: https://siltronic.career.softgarden.de/jobs.feed.json
+  ats: jsonld_feed
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -2357,15 +2357,15 @@ companies:
   - Taufkirchen
 - name: everdrop
   city: Munich
-  careers_url: https://www.everdrop.de/en/about-us/jobs
-  ats: auto
-  board_token: ''
+  careers_url: https://everdrop.recruitee.com/
+  ats: recruitee
+  board_token: everdrop
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -2393,15 +2393,15 @@ companies:
   - Taufkirchen
 - name: IONITY
   city: Munich
-  careers_url: https://www.ionity.eu/ionity/careers
-  ats: auto
-  board_token: ''
+  careers_url: https://ionity-gmbh.jobs.personio.com/?language=en
+  ats: personio
+  board_token: ionity-gmbh
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -2879,15 +2879,15 @@ companies:
   - Taufkirchen
 - name: Octopus Energy Germany
   city: Munich
-  careers_url: https://octopusenergy.de/karriere/offene-stellen
-  ats: auto
-  board_token: ''
+  careers_url: https://jobs.lever.co/octoenergy/
+  ats: lever
+  board_token: octoenergy
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -3707,15 +3707,15 @@ companies:
   - Taufkirchen
 - name: Alasco
   city: Munich
-  careers_url: https://www.alasco.com/careers
-  ats: auto
+  careers_url: https://alasco.breezy.hr/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -4158,14 +4158,14 @@ companies:
 - name: Develey
   city: Munich
   careers_url: https://www.develey.com/de/karriere/Stellenangebote
-  ats: auto
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -5256,8 +5256,8 @@ companies:
 - name: yoummday GmbH
   city: Munich
   careers_url: https://www.yoummday.com/jobs/
-  ats: public_board
-  board_token: ''
+  ats: ashby
+  board_token: yoummday
   enabled: true
   priority: 2
   sector:
