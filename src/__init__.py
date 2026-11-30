@@ -85,7 +85,7 @@ def request_timeout(default=20):
 # scraper_health: consolidated implementation
 # ========================================================================
 """Per-source diagnostics for the synchronous scrape pipeline."""
-import html,json,logging,time
+import html,json,logging,re,time
 from contextlib import contextmanager
 from datetime import datetime,timezone
 from pathlib import Path
@@ -144,7 +144,7 @@ def finish(row,error=None):
     elif '429' in text:category,action='RATE_LIMITED','Reduce repeated requests; respect rate limits. Do not bypass blocks.'
     elif 'certificate' in text or 'sslerror' in text:category,action='TLS_ERROR','Verify official URL/certificate. Keep TLS verification enabled.'
     elif 'name_not_resolved' in text or 'nameresolutionerror' in text:category,action='DNS_ERROR','Verify domain; a single run cannot prove a permanent outage.'
-    elif '404' in text:category,action='URL_OR_BOARD_NOT_FOUND','Verify careers URL or board token against the employer site.'
+    elif not row['raw_candidates'] and re.search(r'\bHTTP[_ ]404\b', text, re.I):category,action='URL_OR_BOARD_NOT_FOUND','Verify careers URL or board token against the employer site.'
     elif '403' in text or '405' in text or '406' in text:category,action='HTTP_ACCESS_ERROR','Check supported public careers source; do not assume no vacancies.'
     elif 'toomanyredirects' in text or 'too_many_redirects' in text or ('exceeded' in text and 'redirects' in text):category,action='REDIRECT_LOOP','Replace the stale route with the official vacancy listing.'
     elif 'pagination' in text:category,action='INCOMPLETE_PAGINATION','Some pages may be missing. Review pagination response and totals.'
@@ -1804,7 +1804,7 @@ def repaired_board_cards(html, url):
                 'stellenangebote.vkb.de':r'/offene-stellen/[^/]+/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/?',
                 'jobs.gema.de':r'/jobportal/gema/viewAusschreibung/(\d{4}-\d+)\.html',
                 'recruiting.goldingcapital.com':r'/[^/]+-j(\d+)\.html',
-                'join.com':r'/companies/luxera-energy/(\d+)-[^/]+/?',
+                'join.com':r'/companies/' + re.escape(urlparse(url).path.strip('/').split('/')[-1]) + r'/(\d+)-[^/]+/?',
             }
             m=re.fullmatch(patterns[host],path,re.I)
             if not m:continue
@@ -1816,6 +1816,10 @@ def repaired_board_cards(html, url):
         explicit=a.select_one('[itemprop="jobLocation"],.job-location,.jobLocation,.location,[data-testid="job-location"]')
         title=clean_label(heading.get_text(' ',strip=True) if heading else (lines[0] if lines else ''))
         loc=clean_label(explicit.get('content') or explicit.get_text(' ',strip=True)) if explicit else ''
+        if host=='join.com' and not loc and len(lines)>1:
+            # The employer board puts workplace immediately after the vacancy title.
+            candidate=clean_label(lines[1])
+            if re.fullmatch(r'[^,]{2,100},\s*(?:Germany|Deutschland)(?:\s*\([^)]*\))?',candidate,re.I):loc=candidate
         if host=='www.swm.de' and not loc:
             # The listing explicitly puts workplace last in the slash-separated metadata line.
             info=next((x for x in lines if re.search(r'/\s*(?:Unbefristet|Befristet)\s*/',x,re.I)), '')
@@ -1826,8 +1830,55 @@ def repaired_board_cards(html, url):
     return dedupe(jobs)
 
 
+def additional_board_cards(html, url):
+    """Explicit public German vacancy routes; keep metadata attached to its own job."""
+    host = urlparse(url).hostname or ''
+    patterns = {
+        'www.edag.com': r'/de/karriere/stellenanzeigen/detail/(\d+)/?',
+        'jobs.wackerneusongroup.com': r'/Vacancies/(\d+)/Description/\d+/?',
+        'www.dsv.com': r'/de-de/karriere/stellenangebote/joboffer/v2/[^/]+/?',
+    }
+    if host not in patterns:return []
+    soup=BeautifulSoup(html,'html.parser'); jobs=[]
+    for a in soup.select('a[href]'):
+        target=urljoin(url,a['href']); route=urlparse(target)
+        if route.scheme!='https' or route.hostname!=host or not re.fullmatch(patterns[host],route.path,re.I):continue
+        heading=a.select_one('h2,h3,h4,[itemprop="title"],.job-title')
+        parts=list(a.stripped_strings)
+        title=clean_label(heading.get_text(' ',strip=True) if heading else (parts[0] if parts else ''))
+        loc=date=''; card=a
+        for parent in list(a.parents)[:6]:
+            if parent.name in ('html','body','main'):break
+            links={urlparse(urljoin(url,b['href'])).path for b in parent.select('a[href]')
+                   if urlparse(urljoin(url,b['href'])).hostname==host and re.fullmatch(patterns[host],urlparse(urljoin(url,b['href'])).path,re.I)}
+            if links!={route.path}:break
+            card=parent
+            if parent.name=='tr':break
+        node=card.select_one('[itemprop="jobLocation"],.job-location,.jobLocation,.location,[data-label="Ort"]')
+        if node:loc=clean_label(node.get('content') or node.get_text(' ',strip=True))
+        if host=='www.edag.com' and not loc:
+            cells=card.find_all('td',recursive=False) if card.name=='tr' else a.find_all('div',recursive=False)
+            if len(cells)==5:loc=clean_label(cells[3].get_text(' ',strip=True))
+            if not loc:
+                info=next((x for x in parts[1:] if '|' in x and re.search(r'Vollzeit|Teilzeit|Praktikum|Werkstudent|Ausbildung',x,re.I)), '')
+                fields=[x.strip() for x in info.split('|')]
+                if len(fields)>1 and not re.search(r'hybrid',fields[1],re.I):loc=fields[1]
+        if host=='jobs.wackerneusongroup.com' and not loc and card.name=='tr':
+            fields=card.get_text(' ',strip=True).split('|')
+            if len(fields)>=5 and 'Abteilung:' in fields[3]:loc=clean_label(fields[4])
+        if host=='www.dsv.com':
+            heads=card.select('h2,h3,h4')
+            if len(heads)==1:title=clean_label(heads[0].get_text(' ',strip=True))
+            date_line=re.search(r'(Deutschland,\s*[^/|]{2,100}?)\s*/\s*(\d{2}\.\d{2}\.\d{4})\b',card.get_text(' ',strip=True))
+            if date_line:loc,date=date_line.groups()
+        if not usable_title(title) or re.match(r'^mehr erfahren\b',title,re.I):continue
+        jobs.append(dict(title=title,url=target,location=loc,description='',posted_date=date,
+                         _date_kind='publication' if date else '',_extraction='official_board_card_unverified'))
+    return dedupe(jobs)
+
+
 def extract_page(html,url):
-    out=repaired_board_cards(html,url)+bsh_cards(html,url)+employer_cards(html,url)+structured_jobs(html,url)+embedded_jobs(html,url)+bmw_cards(html,url)+priority_cards(html,url)+coverage_cards(html,url)
+    out=additional_board_cards(html,url)+repaired_board_cards(html,url)+bsh_cards(html,url)+employer_cards(html,url)+structured_jobs(html,url)+embedded_jobs(html,url)+bmw_cards(html,url)+priority_cards(html,url)+coverage_cards(html,url)
     soup=BeautifulSoup(html,'html.parser');base=document_base(soup,url)
     for a in soup.find_all('a',href=True):
         target=resolve_job_url(base,a['href']);q=parse_qs(urlparse(target).query)
@@ -1885,8 +1936,8 @@ def extract_page(html,url):
 def next_link(html,url):
     numeric=[]
     parsed_url=urlparse(url)
-    offset_key='folderOffset' if parsed_url.hostname=='jobs.siemens-energy.com' else 'startrow'
-    raw_offset=parse_qs(parsed_url.query).get(offset_key,["0"])[0]
+    offset_key={'jobs.siemens-energy.com':'folderOffset','www.edag.com':'tx_successfactors_view[currentPage]'}.get(parsed_url.hostname,'startrow')
+    raw_offset=parse_qs(parsed_url.query).get(offset_key,["1" if parsed_url.hostname=="www.edag.com" else "0"])[0]
     current_offset=int(raw_offset) if raw_offset.isdigit() else 0
     soup=BeautifulSoup(html,'html.parser')
     for a in soup.find_all('a',href=True):
@@ -1926,6 +1977,15 @@ def scrape_html_board(name,url,get,max_pages=MAX_PAGES,seconds=SOURCE_SECONDS):
         if pages>1 and not page_jobs:
             reason='empty_page_unverified';break
         current=next_link(response.text,page_url)
+        if urlparse(page_url).hostname=='jobs.siemens-energy.com':
+            text=BeautifulSoup(response.text,'html.parser').get_text(' ',strip=True)
+            advertised=re.search(r'\b(\d+)\s*[-–]\s*(\d+)\s+(?:von|of)\s+(\d+)\s+(?:results|Ergebnisse)\b',text,re.I)
+            if advertised and not current:
+                first,last,total=map(int,advertised.groups())
+                ids={m[1] for job in jobs if (m:=re.search(r'/FolderDetail/[^/]+/(\d+)/?$',urlparse(job['url']).path,re.I))}
+                if last==total==len(ids)==len(jobs) and len(page_jobs)==last-first+1:
+                    reason='reported_total_reached'
+                    break
         if not page_jobs and not current and not form_submitted:
 
             form=public_search_form(response.text,page_url) or sap_search_form(response.text,page_url)
@@ -1978,8 +2038,8 @@ def scrape_html_board(name,url,get,max_pages=MAX_PAGES,seconds=SOURCE_SECONDS):
         remaining=current_budget().remaining() if current_budget() else BROWSER_SECONDS
         rendered,render_stats=browse_public_board(name,page_url if pages else url,seconds=min(BROWSER_SECONDS,remaining))
         jobs=dedupe(jobs+rendered);stats['browser']=render_stats;stats['unique_candidates']=len(jobs)
-    if reason!='no_next_link_unverified':logger.warning('Board pagination %s: %s; retained %s candidates',name,reason,len(jobs))
-    logger.warning('Board coverage unverified for %s: %s',name,json.dumps(stats))
+    if reason not in ('no_next_link_unverified','reported_total_reached'):logger.warning('Board pagination %s: %s; retained %s candidates',name,reason,len(jobs))
+    if reason!='reported_total_reached':logger.warning('Board coverage unverified for %s: %s',name,json.dumps(stats))
     return SourceResult(jobs,stats)
 
 
@@ -2008,7 +2068,13 @@ def browse_public_board(name,url,seconds=BROWSER_SECONDS):
                     reason='http_'+str(response.status)
                     logger.warning('Public-board browser HTTP %s %s',response.status,url)
                     return [],{'pages':0,'completion':reason}
-                page.wait_for_timeout(1000)
+                if urlparse(page.url).hostname in ('www.yoummday.com','yoummday.com'):
+                    try:
+                        remaining=max(0.1,seconds-(time.monotonic()-started))
+                        page.locator('a[href*="ashby_jid="], iframe[src*="ashbyhq.com"]').first.wait_for(state='attached',timeout=min(5000,int(remaining*1000)))
+                    except Exception:pass
+                else:
+                    page.wait_for_timeout(1000)
                 previous=None;stagnant=0
                 while pages<page_limit(MAX_PAGES) and time.monotonic()-started<seconds:
                     try:html=page.content()
