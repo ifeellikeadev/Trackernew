@@ -17,13 +17,15 @@ class MunichTrackerTest(unittest.TestCase):
 
     def test_scoring_and_missing_description(self):
         strong = dict(self.candidate)
-        weak = dict(strong, description='The position covers administration of office materials. The person will maintain the filing system and arrange shared desk allocation each week.')
+        weak = dict(strong, description='Responsibilities: Maintain the office filing system and arrange shared desk allocation each week.')
+        insufficient = dict(strong, description='This position covers general office administration.')
         missing = dict(strong, description='')
-        matching.score_jobs([strong, weak, missing], self.profile)
+        matching.score_jobs([strong, weak, insufficient, missing], self.profile)
         self.assertGreater(strong['relevance_score'], weak['relevance_score'])
-        self.assertIn('German requirement', strong['relevance_notes'])
+        self.assertIn('Required: German fluency', strong['relevance_notes'])
         self.assertIn('solar', strong['relevance_notes'])
         self.assertIn('supplier delivery', strong['relevance_evidence'])
+        self.assertIsNone(insufficient['relevance_score'])
         self.assertIsNone(missing['relevance_score'])
         self.assertFalse(self.profile['related_roles']['enabled'])
 
