@@ -604,6 +604,8 @@ def run():
     jobs,counts,reports=scrape_all_any_city(companies,profile,configuration.get('scrape_schedule'))
     if not reports or not any(row.get('raw_candidates',0)>row.get('extraction_unresolved',0) for row in reports) or all(row['status'] in ('ERROR','FAILED_OR_BLOCKED','EMPTY_UNVERIFIED','EXTRACTION_INCOMPLETE') for row in reports):
         raise RuntimeError('No usable source results; existing tracker and webpage retained.')
+    from src.hybrid_relevance import hybrid_rank
+    hybrid_rank(jobs,profile)  # Outside individual source timers; never changes vacancy inclusion.
     summary=update_tracker(TRACKER_FILE,jobs,min_score=0,related_roles_enabled=(profile.get('related_roles') or {}).get('enabled') is True)
     generate_html();append_to_page(reports,ROOT/'docs/index.html')
     logger.info('Run counts: %s | Tracker: %s',counts,summary)
@@ -943,35 +945,8 @@ def filter_by_title_and_any_city(
 
 
 def score_jobs(jobs: list[dict[str, Any]], cv_profile: dict[str, Any]) -> list[dict[str, Any]]:
-    """Evidence-based CV overlap, not a screening or eligibility decision."""
-    conf = cv_profile.get('relevance') or {}
-    groups = conf.get('groups') or []
-    domain = conf.get('domains') or []
-    for job in jobs:
-        title = ' '.join(normalize(job.get('title')).replace('-', ' ').split())
-        text = ' '.join(normalize(_responsibility_text(job.get('description') or '')).replace('-', ' ').split())
-        if not usable_description(text):
-            job.update(relevance_score=None, relevance_evidence='', relevance_notes='Job description unavailable or too short')
-            continue
-        points = 25 if any(contains(title, t) for t in conf.get('core_titles', [])) else 12
-        evidence = []
-        for group in groups:
-            hits = [label for label, terms in group['concepts'].items() if any(contains(text, t) for t in terms)]
-            if hits:
-                points += group['weight'] * min(len(hits), 2) / 2
-                evidence.append(group['label'] + ': ' + ', '.join(hits[:3]))
-        industry = [g['label'] for g in domain if any(contains(text, t) for t in g['terms'])]
-        if industry:
-            points += 10
-            evidence.append('Industry overlap: ' + ', '.join(industry))
-        if contains(text, 'pmp') or contains(text, 'project management professional'):
-            points += 5
-            evidence.append('PMP')
-        checks = [label for label, terms in (conf.get('check_requirements') or {}).items() if any(contains(text, t) for t in terms)]
-        job.update(relevance_score=max(1, min(10, int(points / 10 + .5))),
-                   relevance_evidence='; '.join(evidence) or 'Title match; little CV evidence in description',
-                   relevance_notes='; '.join(checks))
-    return jobs
+    from src.hybrid_relevance import score_rules
+    return score_rules(jobs, cv_profile)
 
 
 # RELATED_ROLE_TRIAL_V1: does not change title_decision or keyword scoring.
@@ -3793,6 +3768,9 @@ def _update_sheet(
                 score_cell.value = current
                 ws.cell(row, lookup['Relevance Evidence']).value = job.get('relevance_evidence') or ''
                 ws.cell(row, lookup['Requirements to Check']).value = job.get('relevance_notes') or ''
+            elif score_cell.value is None:
+                ws.cell(row, lookup['Relevance Evidence']).value = job.get('relevance_evidence') or ''
+                ws.cell(row, lookup['Requirements to Check']).value = job.get('relevance_notes') or ''
             continue
         ws.append(row_builder(job, url))
         existing[identity] = ws.max_row
@@ -4228,7 +4206,7 @@ def generate(tracker_path: Path = TRACKER_FILE, output_path: Path = OUTPUT_FILE)
 <a class='skip' href='#jobs'>Skip to jobs</a><header class='topbar'><div class='nav'><div class='brand'><span class='mark' aria-hidden='true'>jt</span>Job Tracker</div><nav aria-label='Jump to section' style='display:flex;gap:12px;flex-wrap:wrap'><a href='#munich'>Munich</a><a href='#scraper-health'>Source health</a></nav></div></header>
 <main class='shell' id='jobs'><p class='scope-note'>Page generated: {_escape(stamp)}. Not a guarantee of source freshness.</p>
 {section(munich, 'munich', 'Munich region', 'No Munich jobs tracked')}
-<p class='scope-note'>21-day rule plus undated jobs. New this update means added in the latest tracker update, not newly posted or unread. No relevance score cutoff. Scores reflect evidence in the job description, not eligibility. Unscored means no usable description or not yet refreshed.</p></main></body></html>"""
+<p class='scope-note'>21-day rule plus undated jobs. New this update means added in the latest tracker update, not newly posted or unread. No relevance score cutoff. Rules v2 and Hybrid v2 identify updated scores. Scores reflect evidence in the job description, not eligibility. Unscored means no usable description or not yet refreshed.</p></main></body></html>"""
     output_path.write_text(html,encoding='utf-8')
 
 if __name__=='__main__':generate()
