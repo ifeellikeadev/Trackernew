@@ -1438,15 +1438,15 @@ companies:
   - Taufkirchen
 - name: Marvel Fusion
   city: Munich
-  careers_url: https://www.marvelfusion.com/careers/
-  ats: auto
-  board_token: ''
+  careers_url: https://job-boards.eu.greenhouse.io/marvelfusion
+  ats: greenhouse
+  board_token: marvelfusion
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -6962,6 +6962,127 @@ companies:
   - Munich
   - Muenchen
   - München
+  source_seconds: 45
+  max_pages: 12
+
+- name: VÆRIDION
+  city: Munich
+  careers_url: https://jobs.ashbyhq.com/vaeridion
+  ats: ashby
+  board_token: vaeridion
+  enabled: true
+  priority: 2
+  sector:
+  - electric aviation
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Taufkirchen
+  - Oberpfaffenhofen
+  source_seconds: 45
+  max_pages: 12
+- name: Vyoma GmbH
+  city: Munich
+  careers_url: https://vyoma-gmbh.jobs.personio.de/
+  ats: personio
+  board_token: vyoma-gmbh
+  enabled: true
+  priority: 3
+  sector:
+  - space
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Taufkirchen
+  - Oberpfaffenhofen
+  source_seconds: 45
+  max_pages: 12
+- name: Isarsoft
+  city: Munich
+  careers_url: https://isarsoft.jobs.personio.de/?language=en
+  ats: personio
+  board_token: isarsoft
+  enabled: true
+  priority: 3
+  sector:
+  - industrial software
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Taufkirchen
+  - Oberpfaffenhofen
+  source_seconds: 45
+  max_pages: 12
+- name: deltaVision GmbH
+  city: Munich
+  careers_url: https://deltavision.jobs.personio.de/
+  ats: personio
+  board_token: deltavision
+  enabled: true
+  priority: 2
+  sector:
+  - aerospace
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Taufkirchen
+  - Oberpfaffenhofen
+  source_seconds: 45
+  max_pages: 12
+- name: spaceopal GmbH
+  city: Munich
+  careers_url: https://spaceopal.jobs.personio.de/
+  ats: personio
+  board_token: spaceopal
+  enabled: true
+  priority: 3
+  sector:
+  - space operations
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Taufkirchen
+  - Oberpfaffenhofen
+  source_seconds: 45
+  max_pages: 12
+- name: Aircraft Cabin Modification GmbH
+  city: Munich
+  careers_url: https://acm-aerospace.jobs.personio.de/
+  ats: personio
+  board_token: acm-aerospace
+  enabled: true
+  priority: 3
+  sector:
+  - aerospace
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Taufkirchen
+  - Oberpfaffenhofen
   source_seconds: 45
   max_pages: 12
 
