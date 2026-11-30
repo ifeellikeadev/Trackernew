@@ -246,11 +246,20 @@ def is_vacancy_url(url):
     if any(k.lower() in ('action','mode') and any(str(v).lower() in ('login','register','apply','application') for v in values) for k,values in query.items()):return False
     return True
 
+def develey_posting_id(url):
+    p = urlparse(str(url or ''))
+    if p.scheme != 'https' or p.hostname != 'develey.pi-asp.de' or p.path != '/bewerber-web':
+        return ''
+    match = re.fullmatch(r'position,id=([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}),jobportalid=[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', p.fragment, re.I)
+    return match[1].lower() if match else ''
+
+
 def canonical_job_url(url):
     parsed=urlparse(str(url or ''))
     query=[(k,v) for k,values in parse_qs(parsed.query,keep_blank_values=True).items() for v in values if not k.lower().startswith(('utm_','gh_src')) and k.lower() not in ('source','ref','referral','trackingid','jsessionid')]
     path=re.sub(r';jsessionid=[^/;?]+','',parsed.path,flags=re.I)
-    return urlunparse(parsed._replace(path=path,params='',query=urlencode(sorted(query)),fragment=''))
+    fragment = parsed.fragment if develey_posting_id(url) else ''
+    return urlunparse(parsed._replace(path=path,params='',query=urlencode(sorted(query)),fragment=fragment))
 
 def clean_label(value):
     text = re.sub(r'\s+', ' ', str(value or '')).strip()
@@ -1622,14 +1631,19 @@ def coverage_cards(html, url):
     No location is inferred from the employer, search query or headquarters.
     """
     host=urlparse(url).hostname or ''
-    if host not in ('jobs.siemens.com','jobs.siemens-energy.com','www.yoummday.com','yoummday.com','jobs.infineon.com'):
+    egym_hosts = ('egym.com', 'www.egym.com', 'us.egym.com')
+    if host not in ('jobs.siemens.com','jobs.siemens-energy.com','www.yoummday.com','yoummday.com','jobs.infineon.com', *egym_hosts):
         return []
     soup=BeautifulSoup(html,'html.parser');jobs=[]
     for anchor in soup.select('a[href]'):
         target=urljoin(url,anchor['href']);parsed=urlparse(target)
-        if parsed.hostname!=host:continue
+        egym_target = (host in egym_hosts and parsed.hostname in egym_hosts
+                       and parsed.scheme == 'https' and parsed.path.rstrip('/') in ('/int/jobs', '/en-us/jobs'))
+        if parsed.hostname != host and not egym_target:continue
         is_avature=host.startswith('jobs.siemens') and bool(re.search(r'/JobDetail/(?:[^/?]+/)?\d+(?:/|$)',parsed.path,re.I))
-        is_embed=host.endswith('yoummday.com') and bool(parse_qs(parsed.query).get('ashby_jid'))
+        jid = parse_qs(parsed.query).get('ashby_jid', [''])[0]
+        is_embed = ((host in ('www.yoummday.com', 'yoummday.com') and bool(jid))
+                    or (egym_target and bool(re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', jid, re.I))))
         is_infineon=host=='jobs.infineon.com' and bool(re.search(r'/careers/job/\d+',parsed.path))
         if not (is_avature or is_embed or is_infineon):continue
         heading=anchor.select_one('h2,h3,h4,[itemprop="title"]')
@@ -1751,7 +1765,7 @@ def employer_cards(html, url):
                         _location_source='explicit_employer_card' if loc else '',_extraction='employer_card_unverified'))
     return dedupe(out)
 
-from src.extraction import canonical_job_url, anchor_label
+from src.extraction import canonical_job_url, anchor_label, develey_posting_id
 
 def bsh_cards(html,url):
     if urlparse(url).hostname != 'jobs.bsh-group.de':return []
@@ -1830,6 +1844,40 @@ def repaired_board_cards(html, url):
     return dedupe(jobs)
 
 
+def new_public_cards(html, url):
+    host = urlparse(url).hostname or ''
+    soup = BeautifulSoup(html, 'html.parser')
+    jobs = []
+    if host in ('www.develey.com', 'develey.com'):
+        for row in soup.select('tr'):
+            cells = row.find_all('td', recursive=False)
+            if len(cells) < 5:
+                continue
+            links = {urljoin(url, a['href']) for a in row.select('a[href]')}
+            vacancies = {link for link in links if develey_posting_id(link)}
+            if len(vacancies) != 1:
+                continue
+            title, loc = [clean_label(cells[i].get_text(' ', strip=True)) for i in (0, 2)]
+            if usable_title(title):
+                jobs.append(dict(title=title, location=loc, url=vacancies.pop(), description='', posted_date='', _extraction='develey_listing_row'))
+    if host == 'alasco.breezy.hr':
+        for a in soup.select('a[href]'):
+            target = urljoin(url, a['href']); route = urlparse(target)
+            if route.scheme != 'https' or route.hostname != host or not re.fullmatch(r'/p/[0-9a-f]{12}(?:-[^/]+)?/?', route.path, re.I):
+                continue
+            parts = [clean_label(x) for x in a.stripped_strings if clean_label(x)]
+            heading = a.select_one('h2,h3,h4,[itemprop="title"]')
+            title = clean_label(heading.get_text(' ', strip=True)) if heading else (parts[0] if parts else '')
+            if not usable_title(title) or re.match(r'^register your interest\b', title, re.I):
+                continue
+            node = a.select_one('.location, .job-location, [itemprop="jobLocation"]')
+            loc = (node.get('content') or node.get_text(' ', strip=True)) if node else ''
+            if not loc and len(parts) > 1 and re.fullmatch(r'[^,]{2,100},\s*[A-Z]{2}(?:,\s*[A-Z]{2})?', parts[1], re.I):
+                loc = parts[1]
+            jobs.append(dict(title=title, location=loc, url=target, description='', posted_date='', _extraction='breezy_listing_card'))
+    return dedupe(jobs)
+
+
 def additional_board_cards(html, url):
     """Explicit public German vacancy routes; keep metadata attached to its own job."""
     host = urlparse(url).hostname or ''
@@ -1879,6 +1927,8 @@ def additional_board_cards(html, url):
 
 def extract_page(html,url):
     out=additional_board_cards(html,url)+repaired_board_cards(html,url)+bsh_cards(html,url)+employer_cards(html,url)+structured_jobs(html,url)+embedded_jobs(html,url)+bmw_cards(html,url)+priority_cards(html,url)+coverage_cards(html,url)
+    if urlparse(url).hostname in ('develey.com','www.develey.com','alasco.breezy.hr'):
+        out=new_public_cards(html,url)+out
     soup=BeautifulSoup(html,'html.parser');base=document_base(soup,url)
     for a in soup.find_all('a',href=True):
         target=resolve_job_url(base,a['href']);q=parse_qs(urlparse(target).query)
@@ -2068,7 +2118,7 @@ def browse_public_board(name,url,seconds=BROWSER_SECONDS):
                     reason='http_'+str(response.status)
                     logger.warning('Public-board browser HTTP %s %s',response.status,url)
                     return [],{'pages':0,'completion':reason}
-                if urlparse(page.url).hostname in ('www.yoummday.com','yoummday.com'):
+                if urlparse(page.url).hostname in ('www.yoummday.com','yoummday.com','egym.com','www.egym.com','us.egym.com'):
                     try:
                         remaining=max(0.1,seconds-(time.monotonic()-started))
                         page.locator('a[href*="ashby_jid="], iframe[src*="ashbyhq.com"]').first.wait_for(state='attached',timeout=min(5000,int(remaining*1000)))
@@ -2492,8 +2542,22 @@ def scrape_lever(company_name: str, board_token: str = "") -> list[dict[str, Any
         data = resp.json()
     except ValueError:
         return []
+    if not isinstance(data, list) or not all(isinstance(row, dict) for row in data):
+        return SourceResult([], dict(reader='scrape_lever', completion='invalid_feed'))
+    is_octopus_de = company_name == 'Octopus Energy Germany' and token == 'octoenergy'
+    germany_units = {'octopus energy germany', 'octopus energy services germany'}
     jobs = []
     for job in data:
+        categories = job.get('categories') or {}
+        if is_octopus_de:
+            units = {re.sub(r'[^a-z ]', '', str(categories.get(key) or '').lower()).strip()
+                     for key in ('team', 'department')}
+            if not units.intersection(germany_units):
+                continue
+        locations = categories.get('allLocations')
+        location = categories.get('location') or ''
+        if is_octopus_de and isinstance(locations, list):
+            location = '; '.join(dict.fromkeys(x for x in [location, *locations] if isinstance(x, str) and x.strip()))
         desc = job.get("descriptionPlain") or job.get("description", "") or ""
         posted = ""
         created_ms = job.get("createdAt")
@@ -2505,7 +2569,7 @@ def scrape_lever(company_name: str, board_token: str = "") -> list[dict[str, Any
         jobs.append(
             {
                 "title": job.get("text", "").strip(),
-                "location": (job.get("categories") or {}).get("location", ""),
+                "location": location,
                 "url": job.get("hostedUrl", ""),
                 "description": desc,
                 "posted_date": posted,
@@ -2513,7 +2577,10 @@ def scrape_lever(company_name: str, board_token: str = "") -> list[dict[str, Any
         )
         stamp_date(jobs[-1],created_ms,'createdAt','creation_unverified')
         jobs[-1]['posted_date']=''
-    return SourceResult(jobs,dict(reader='scrape_lever',pages=1,raw_candidates=len(data),advertised_total=len(data),unique_candidates=len(jobs),completion='single_feed_complete'))
+    if is_octopus_de and not jobs:
+        return SourceResult([], dict(reader='scrape_lever', pages=1, scope='german_business_units',
+                                     raw_candidates=0, completion='feed_coverage_unverified'))
+    return SourceResult(jobs,dict(reader='scrape_lever',pages=1,raw_candidates=len(jobs),advertised_total=len(jobs),unique_candidates=len(jobs),completion='single_feed_complete',scope='german_business_units' if is_octopus_de else 'entire_board'))
 
 
 # --------------------------------------------------------------------------
@@ -3155,7 +3222,7 @@ def _scrape_company_impl(company: dict[str, Any]) -> list[dict[str, Any]]:
 
             return scrape_html_board(name,careers_url,_safe_get)
         replacement=coverage_source(name,careers_url)
-        if replacement:
+        if replacement and ats != 'ashby':
             logger.info('Using verified public listing route for %s: %s',name,replacement)
             result=scrape_html_board(name,replacement,_safe_get)
             if not result and host=='careers.allianz.com':
@@ -3326,6 +3393,9 @@ def _job_page_evidence(soup, source):
 
 def fetch_job_details(url):
     from src.extraction import structured_jobs, plain, detail_title
+    # HTTP does not transmit the browser-only Develey vacancy fragment.
+    if develey_posting_id(url):
+        return {}, ''
     if _paused_workday_status(url):
         return {}, ''
     resp = _safe_get(url)
@@ -3382,6 +3452,18 @@ def fetch_job_details(url):
         return {'description': desc, 'location': ', '.join(str(loc[k]) for k in ('city','country') if loc.get(k)), 'posted_date': normalize_fresh_posted(data.get('releasedDate','')),'_date_raw':data.get('releasedDate',''),'_date_field':'releasedDate','_date_kind':'publication','_date_source':url}, desc
     final_url = resp.url or url
     soup = BeautifulSoup(resp.text, 'html.parser')
+    egym_embed = host in ('egym.com', 'www.egym.com', 'us.egym.com') and 'ashby_jid' in parse_qs(urlparse(url).query)
+    if egym_embed:
+        # The list shell can show other titles/descriptions; use only the selected posting.
+        jid = parse_qs(urlparse(url).query)['ashby_jid'][0]
+        if parse_qs(urlparse(final_url).query).get('ashby_jid') != [jid]:
+            return {}, ''
+        exact = [job for job in structured_jobs(resp.text, final_url)
+                 if _same_posting(job.get('url'), url)]
+        if len(exact) != 1:
+            return {}, ''
+        detail = exact[0].copy()
+        return detail, detail.get('description') or ''
     jobs = [job for job in structured_jobs(resp.text, final_url) if
             _same_posting(job.get('url'), url) or _same_posting(job.get('url'), final_url)]
     details = jobs[0].copy() if len(jobs) == 1 else {}
