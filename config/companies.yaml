@@ -1294,15 +1294,15 @@ companies:
   - Taufkirchen
 - name: Freeletics
   city: Munich
-  careers_url: https://www.freeletics.com/en/corporate/jobs/
-  ats: public_board
-  board_token: ''
+  careers_url: https://jobs.lever.co/freeletics
+  ats: lever
+  board_token: freeletics
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: not_reverified
+  verification_status: public_board_evidence_github_pending_2026-11-30
   source_origin: original_config
   expected_locations:
   - Munich
@@ -4939,7 +4939,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: public_board_evidence_github_pending_2026-11-30
   source_origin: original_config
   expected_locations:
   - Munich
@@ -5137,7 +5137,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: public_board_evidence_github_pending_2026-11-30
   source_origin: original_config
   expected_locations:
   - Munich
@@ -5201,7 +5201,7 @@ companies:
   - Taufkirchen
 - name: MaibornWolff
   city: Munich
-  careers_url: https://maibornwolff.jobs.personio.de/
+  careers_url: https://maibornwolff.jobs.personio.de/?language=de
   ats: personio
   board_token: maibornwolff
   enabled: true
@@ -5209,7 +5209,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: public_board_evidence_github_pending_2026-11-30
   source_origin: original_config
   expected_locations:
   - Munich
@@ -6179,7 +6179,7 @@ companies:
   sector:
   - IT consulting
   detail_fetch_mode: matched_only
-  verification_status: public_board_identified_github_pending_2026-11-30
+  verification_status: public_board_evidence_github_pending_2026-11-30
   source_origin: munich_employer_expansion
   expected_locations:
   - Munich
@@ -6491,15 +6491,15 @@ companies:
   - Muenchen
 - name: realworld one
   city: Munich
-  careers_url: https://jobs.lever.co/rw1
-  ats: lever
-  board_token: rw1
+  careers_url: https://realworld-one.jobs.personio.de/
+  ats: personio
+  board_token: realworld-one
   enabled: true
   priority: 2
   sector:
   - life sciences software
   detail_fetch_mode: matched_only
-  verification_status: public_board_identified_github_pending_2026-11-30
+  verification_status: public_board_evidence_github_pending_2026-11-30
   source_origin: munich_employer_expansion
   expected_locations:
   - Munich
@@ -6507,15 +6507,15 @@ companies:
   - Muenchen
 - name: Public Cloud Group
   city: Munich
-  careers_url: https://jobs.lever.co/publiccloudgroup-2
-  ats: lever
-  board_token: publiccloudgroup-2
+  careers_url: https://publiccloudgroup.jobs.personio.com/?language=en
+  ats: personio
+  board_token: publiccloudgroup
   enabled: true
   priority: 1
   sector:
   - cloud transformation
   detail_fetch_mode: matched_only
-  verification_status: public_board_identified_github_pending_2026-11-30
+  verification_status: public_board_evidence_github_pending_2026-11-30
   source_origin: munich_employer_expansion
   expected_locations:
   - Munich
@@ -6633,6 +6633,338 @@ companies:
   - Munich
   - München
   - Muenchen
+- name: TURN2X
+  city: Munich
+  careers_url: https://turn2x.jobs.personio.com/
+  ats: personio
+  board_token: turn2x
+  enabled: true
+  priority: 1
+  sector:
+  - energy infrastructure
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: UnternehmerTUM
+  city: Munich
+  careers_url: https://unternehmertum.jobs.personio.de/?language=de
+  ats: personio
+  board_token: unternehmertum
+  enabled: true
+  priority: 1
+  sector:
+  - innovation programs
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Garching
+  source_seconds: 45
+  max_pages: 12
+- name: TOPTICA Photonics SE
+  city: Munich
+  careers_url: https://toptica.helixjobs.com/_/joblist
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 1
+  sector:
+  - industrial technology
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Graefelfing
+  - Gräfelfing
+  - Martinsried
+  source_seconds: 55
+  max_pages: 12
+- name: conet
+  city: Munich
+  careers_url: https://www.conet.de/de/karriere/stellenangebote/
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 1
+  sector:
+  - IT transformation
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Garching
+  source_seconds: 55
+  max_pages: 12
+- name: THOST Projektmanagement
+  city: Munich
+  careers_url: https://thost.de/jobs/
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 1
+  sector:
+  - energy and infrastructure projects
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 55
+  max_pages: 12
+- name: Drees & Sommer SE
+  city: Munich
+  careers_url: https://careers.smartrecruiters.com/DreesSommerSE
+  ats: smartrecruiters
+  board_token: DreesSommerSE
+  enabled: true
+  priority: 1
+  sector:
+  - infrastructure project delivery
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 25
+- name: KS/AUXILIA
+  city: Munich
+  careers_url: https://www.ks-auxilia.de/unternehmen/karriere/
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 2
+  sector:
+  - insurance and IT transformation
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 55
+  max_pages: 12
+- name: AEB SE
+  city: Munich
+  careers_url: https://aebjobs.softgarden.io/de/vacancies?openModal=true
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 1
+  sector:
+  - supply chain software
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 55
+  max_pages: 12
+- name: Technical University of Munich
+  city: Munich
+  careers_url: https://jobs.tum.de/stellen?page=1
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 2
+  sector:
+  - research and operations
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Garching
+  - Ottobrunn
+  source_seconds: 55
+  max_pages: 12
+- name: Landeshauptstadt München
+  city: Munich
+  careers_url: https://karriere-muenchen.jobs.hr.cloud.sap/viewalljobs/
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 2
+  sector:
+  - public sector and IT
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 55
+  max_pages: 12
+- name: Munich Strategy
+  city: Munich
+  careers_url: https://munich-strategy.jobs.personio.de/
+  ats: personio
+  board_token: munich-strategy
+  enabled: true
+  priority: 2
+  sector:
+  - industrial transformation consulting
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: Chimera Entertainment GmbH
+  city: Munich
+  careers_url: https://chimera-entertainment.jobs.personio.com/
+  ats: personio
+  board_token: chimera-entertainment
+  enabled: true
+  priority: 3
+  sector:
+  - software delivery
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: Lanes & Planes GmbH
+  city: Munich
+  careers_url: https://lanes-planes.jobs.personio.com/?language=en
+  ats: personio
+  board_token: lanes-planes
+  enabled: true
+  priority: 2
+  sector:
+  - enterprise software
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: Digital Charging Solutions GmbH
+  city: Munich
+  careers_url: https://digitalchargingsolutions-gmbh.jobs.personio.de/
+  ats: personio
+  board_token: digitalchargingsolutions-gmbh
+  enabled: true
+  priority: 2
+  sector:
+  - electric mobility
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: Mistral AI
+  city: Munich
+  careers_url: https://jobs.lever.co/mistral
+  ats: lever
+  board_token: mistral
+  enabled: true
+  priority: 2
+  sector:
+  - enterprise AI delivery
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: Anthropic
+  city: Munich
+  careers_url: https://job-boards.greenhouse.io/anthropic
+  ats: greenhouse
+  board_token: anthropic
+  enabled: true
+  priority: 2
+  sector:
+  - enterprise AI delivery
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: ChargeX
+  city: Munich
+  careers_url: https://join.com/companies/chargex
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 2
+  sector:
+  - ev charging infrastructure
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 55
+  max_pages: 12
+- name: Morten Group GmbH
+  city: Munich
+  careers_url: https://morten-group.jobs.personio.de/
+  ats: personio
+  board_token: morten-group
+  enabled: true
+  priority: 3
+  sector:
+  - real estate infrastructure
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-11-30
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+
 scrape_schedule:
   priority_1:
     weekdays:
