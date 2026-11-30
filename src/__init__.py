@@ -147,6 +147,8 @@ def finish(row,error=None):
     elif not row['raw_candidates'] and re.search(r'\bHTTP[_ ]404\b', text, re.I):category,action='URL_OR_BOARD_NOT_FOUND','Verify careers URL or board token against the employer site.'
     elif '403' in text or '405' in text or '406' in text:category,action='HTTP_ACCESS_ERROR','Check supported public careers source; do not assume no vacancies.'
     elif 'toomanyredirects' in text or 'too_many_redirects' in text or ('exceeded' in text and 'redirects' in text):category,action='REDIRECT_LOOP','Replace the stale route with the official vacancy listing.'
+    elif completion=='personio_listing_coverage_unverified':category,action='PERSONIO_LISTING_FALLBACK','Public Personio job links recovered; total coverage and posting dates are unverified.'
+    elif completion=='personio_no_vacancies_extracted':category,action='PERSONIO_EXTRACTION_UNVERIFIED','No job links extracted from the Personio feed or board; absence of vacancies is unverified.'
     elif 'pagination' in text:category,action='INCOMPLETE_PAGINATION','Some pages may be missing. Review pagination response and totals.'
     elif 'coverage unverified' in text:category,action='COVERAGE_UNVERIFIED','Candidates may be partial. Review page counts and stop reasons; empty is not proof of no vacancies.'
     elif 'budget exhausted' in text:category,action='BROWSER_BUDGET_EXHAUSTED','Browser fallback was skipped; extraction coverage unverified.'
@@ -2655,8 +2657,9 @@ def _parse_personio_xml(resp, token: str, domain: str) -> list[dict[str, Any]]:
         soup = BeautifulSoup(resp.content, "xml")
     except Exception:
         soup = BeautifulSoup(resp.content, "html.parser")
+    root = soup.find('workzag-jobs')
     jobs = []
-    for position in soup.find_all("position"):
+    for position in root.find_all('position') if root else soup.find_all('position'):
         name = position.find("name")
         office = position.find("office")
         job_id = position.find("id")
@@ -2701,33 +2704,75 @@ def _parse_personio_xml(resp, token: str, domain: str) -> list[dict[str, Any]]:
     return SourceResult(jobs,dict(reader='_parse_personio_xml',pages=1,raw_candidates=len(soup.find_all('position')),advertised_total=len(soup.find_all('position')),unique_candidates=len(jobs),completion='single_feed_complete'))
 
 
-def scrape_personio(company_name: str, board_token: str = "", preferred_domain: str = "de") -> list[dict[str, Any]]:
-    """
-    Personio hosts company job boards on BOTH {token}.jobs.personio.de
-    AND {token}.jobs.personio.com, depending on the company's own
-    account configuration — there's no way to know which one a given
-    company uses without trying (found via STARK Defence, whose real
-    board is on .com; the original version of this function only ever
-    tried .de, which would have silently returned nothing for any
-    .com-hosted company, not just this one). Tries .de first (the more
-    common case for German-market companies), falls back to .com only
-    if .de returns nothing.
-    """
+def _personio_board_cards(html, board):
+    """Only use explicit public vacancy IDs and title/location fields; never HQ."""
+    from src.extraction import anchor_label, clean_label
+    host = urlparse(board).hostname
+    soup = BeautifulSoup(html, 'html.parser')
+    found = {}
+    for link in soup.select('a[href]'):
+        parsed = urlparse(urljoin(board, link['href']))
+        match = re.fullmatch(r'/job/([0-9]+)/?', parsed.path)
+        if not match or parsed.scheme != 'https' or parsed.hostname != host:
+            continue
+        heading = link.select_one('[itemprop="title"], .job-title, .position-title, h2, h3, h4, h5, h6')
+        # Anchors for the card often include the office and contract after the title.
+        title = clean_label(heading.get_text(' ', strip=True)) if heading else anchor_label(link)
+        if not heading and len(list(link.stripped_strings)) > 1:
+            title = clean_label(next(iter(link.stripped_strings), ''))
+        if not usable_title(title) or re.fullmatch(r'(?:apply(?: now)?|view(?: job| details)?|more details|learn more|read more|jetzt bewerben|zur stelle|mehr erfahren|details|bewerben|auf diese stelle bewerben)',title,re.I):
+            continue
+        node = link.select_one('[itemprop="jobLocation"], .job-location, .position-location, .location, [data-testid="job-location"]')
+        loc = (node.get('content') or node.get_text(' ', strip=True)) if node else ''
+        job_id = match[1]
+        if job_id not in found or (loc and not found[job_id]['location']):
+            found[job_id] = dict(title=title, url=f'https://{host}/job/{job_id}',
+                                 location=loc, description='', posted_date='',
+                                 _job_id=job_id, _extraction='personio_public_board')
+    return list(found.values())
+
+
+def scrape_personio(company_name: str, board_token: str = "", preferred_domain: str = "de", careers_url: str = "") -> list[dict[str, Any]]:
+    """Use the configured tenant's public XML feed or listing page, without retrying a block."""
     token = board_token or _slugify(company_name)
-    for domain in dict.fromkeys((preferred_domain,"de","com")):
-        url = f"https://{token}.jobs.personio.{domain}/xml"
-        resp = _safe_get(url)
+    if not re.fullmatch(r'[a-z0-9-]+',token,re.I):
+        return SourceResult([], dict(reader='personio',completion='invalid_board_token'))
+    attempts = []
+    for domain in dict.fromkeys((preferred_domain, 'de', 'com')):
+        root = f'https://{token}.jobs.personio.{domain}'
+        feed = root + '/xml'
+        resp = _safe_get(feed)
+        if _HTTP_STATUS.get(feed) in (401, 403, 429):
+            status = _HTTP_STATUS[feed]
+            return SourceResult([], dict(reader='personio_xml',completion=f'http_{status}'))
+        if resp is not None:
+            jobs = _parse_personio_xml(resp, token, domain)
+            if jobs:
+                completion = 'single_feed_complete' if re.search(rb'<workzag-jobs(?:\s|>)',resp.content,re.I) else 'personio_xml_coverage_unverified'
+                return SourceResult(jobs, dict(reader='personio_xml',pages=1,unique_candidates=len(jobs),completion=completion))
+        board = (careers_url if urlparse(careers_url).hostname == urlparse(root).hostname else root + '/')
+        resp = _safe_get(board)
+        if _HTTP_STATUS.get(board) in (401, 403, 429):
+            status = _HTTP_STATUS[board]
+            return SourceResult([], dict(reader='personio_public_board',completion=f'http_{status}'))
+        attempts.append({'feed':feed,'feed_http':_HTTP_STATUS.get(feed),'board':board,'board_http':_HTTP_STATUS.get(board)})
         if resp is None:
             continue
-        jobs = _parse_personio_xml(resp, token, domain)
+        final_url = getattr(resp,'url',None) or board
+        if (urlparse(final_url).scheme != 'https' or
+                urlparse(final_url).hostname not in (f'{token}.jobs.personio.de',f'{token}.jobs.personio.com')):
+            continue
+        jobs = _personio_board_cards(resp.text, final_url)
         if jobs:
-            return jobs
-
-    for domain in dict.fromkeys((preferred_domain,'de','com')):
-        board=f'https://{token}.jobs.personio.{domain}/?language=en'
-        result=scrape_html_board(company_name,board,_safe_get)
-        if result:return result
-    return []
+            return SourceResult(jobs, dict(reader='personio_public_board',pages=1,unique_candidates=len(jobs),
+                                           completion='personio_listing_coverage_unverified', attempts=attempts))
+    for attempt in attempts:
+        if attempt['board_http'] != 200:
+            continue
+        result = scrape_html_board(company_name, attempt['board'], _safe_get)
+        if result:
+            return result
+    return SourceResult([], dict(reader='personio', completion='personio_no_vacancies_extracted', attempts=attempts))
 
 
 # --------------------------------------------------------------------------
@@ -3287,9 +3332,10 @@ def _scrape_company_impl(company: dict[str, Any]) -> list[dict[str, Any]]:
             return _maybe_headless_upgrade(name, careers_url, scrape_generic(name, careers_url))
         if ats == "personio":
             preferred='com' if '.jobs.personio.com' in careers_url else 'de'
-            result = scrape_personio(name, token, preferred)
-            if result:return result
-
+            pattern = _PLATFORM_URL_PATTERNS['personio'].search(careers_url)
+            result = scrape_personio(name, token or (pattern.group(1) if pattern else ''), preferred, careers_url if pattern else '')
+            if result or pattern or str(getattr(result,'pagination',{}).get('completion','')).startswith('http_'):
+                return result
             return scrape_html_board(name,careers_url,_safe_get)
         if ats == "workday":
             result = scrape_workday(name, careers_url)
@@ -3303,7 +3349,7 @@ def _scrape_company_impl(company: dict[str, Any]) -> list[dict[str, Any]]:
                     if platform == 'greenhouse':
                         result = scrape_greenhouse(name, token or found_token, eu=host.endswith('.eu.greenhouse.io'))
                     elif platform == 'personio':
-                        result = scrape_personio(name,token or found_token,'com' if host.endswith('.com') else 'de')
+                        result = scrape_personio(name,token or found_token,'com' if host.endswith('.com') else 'de',careers_url)
                     else:
                         result = _PLATFORM_SCRAPERS[platform](name, token or found_token)
                     if result or isinstance(result,SourceResult):
