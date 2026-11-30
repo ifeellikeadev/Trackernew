@@ -538,3 +538,39 @@ relevance:
     - microsoft fabric
     - embedded software
     - high voltage design
+  german_level: B1
+  certifications:
+  - PMP
+  - PSM I
+  - CAPM
+  experience_examples:
+  - Manage cross-functional projects and programmes from initiation and scope planning through delivery, go-live,
+    formal handover and closure; own budget planning, resource coordination and delivery risks.
+  - Took over an in-flight multi-vendor software delivery initiative. Coordinate development, testing and acceptance
+    work, track schedules and risks, and run joint sessions to resolve issues and clarify ownership.
+  - Coordinate electricity transmission service implementation and regulatory deadlines. Manage external dependencies
+    and quality gates, coordinate internal proof of concept and secure agreement on an interim service approach.
+  - Manage the delivery of a reporting and data platform replacement. Coordinate requirements, technical option assessment
+    and phased rollout, while engineers and analysts build the pipelines and reporting platform.
+  - Run agile delivery for a shared application platform. Facilitate sprint planning, reviews and retrospectives,
+    align infrastructure and application teams, clarify technical decision responsibilities, and coordinate MVP delivery.
+  - Own project financial planning and supplier coordination. Manage invoices and supplier evaluations, support procurement,
+    coordinate consultancy work and keep budget and resource planning aligned with delivery milestones.
+  - Lead operational resilience and continuity project delivery. Coordinate crisis procedures, specialist training,
+    simulation exercises, equipment requirements and handover.
+  - Manage backup-site option assessment and implementation planning. Coordinate technical requirements, site selection,
+    comparative cost estimates and decision material across IT, security, operations and procurement.
+  - Manage operator training and certification process delivery. Coordinate process documentation and training materials,
+    establish recertification schedules and formally hand over deliverables.
+  - Coordinate service reporting, KPI definition, data collection automation requirements and service-level documentation
+    with cross-functional teams and external partners.
+  - Coordinate aerospace supplier audits across international partners and suppliers, validate schedules and availability,
+    track records and escalate unresolved issues.
+  - Validate aerospace equipment obsolescence documentation, last-time buys and supplier invoices; reconcile partner
+    inventory data against ERP records and coordinate discrepancy resolution.
+  - Contribute to fleet sustainment planning proposals using ERP, equipment and component data, coordinating with
+    commercial teams and international partners on contractual scope and management decision support.
+  - Use Jira and GitLab for delivery coordination and action follow-up. Facilitate Scrumban backlog planning, unblock
+    work, track dependencies and coordinate together with technical specialists.
+  - Build and iterate AI-assisted personal automation tools by defining requirements, testing outputs and troubleshooting
+    workflows; this is practical tool building rather than production machine learning engineering.
