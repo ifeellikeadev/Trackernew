@@ -37,15 +37,15 @@ companies:
   - Taufkirchen
 - name: Siemens Energy
   city: Munich
-  careers_url: https://www.omterra.com/global/en/home/careers/early-career-programs.html
-  ats: auto
+  careers_url: https://jobs.siemens-energy.com/de_DE/jobs/SearchJobsGermany
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 1
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -237,7 +237,7 @@ companies:
   - Taufkirchen
 - name: Webasto
   city: Munich
-  careers_url: https://jobs.webasto.com/job/New-Hudson-General-Applications-NY/34077-en_US/
+  careers_url: https://jobs.webasto.com/?locale=de_DE
   ats: public_board
   board_token: ''
   enabled: true
@@ -245,7 +245,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -480,7 +480,7 @@ companies:
   - Taufkirchen
 - name: Versicherungskammer Bayern
   city: Munich
-  careers_url: https://stellenangebote.vkb.de/offene-stellen/werkstudent-d-w-m-servicemanagement-im-maklervertrieb/f04beb06-33ee-4931-9e50-d715f220134f
+  careers_url: https://stellenangebote.vkb.de/
   ats: public_board
   board_token: ''
   enabled: true
@@ -488,7 +488,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -498,7 +498,7 @@ companies:
   - Taufkirchen
 - name: Stadtwerke Muenchen
   city: Munich
-  careers_url: https://www.swm.de/karriere/jobboerse?id=32219&stellenanzeige=Senior-Referent*in-Koordination-Arbeitssicherheit-(m/w/d)-befristet-fuer-1-Jahr
+  careers_url: https://www.swm.de/karriere/jobboerse
   ats: public_board
   board_token: ''
   enabled: true
@@ -506,7 +506,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -1084,7 +1084,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -2822,15 +2822,15 @@ companies:
   - Taufkirchen
 - name: GEMA
   city: Munich
-  careers_url: https://jobs.gema.de/jobportal/gema/viewAusschreibung/2026-054.html
-  ats: auto
+  careers_url: https://jobs.gema.de/jobportal/gema/viewAusschreibungen.html
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -3784,7 +3784,7 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -4496,15 +4496,15 @@ companies:
   - Taufkirchen
 - name: Golding Capital Partners
   city: Munich
-  careers_url: https://recruiting.goldingcapital.com/Werkstudent-Praktikant-Fund-Intelligence-mwd-de-j664.html
-  ats: auto
+  careers_url: https://recruiting.goldingcapital.com/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -5252,7 +5252,7 @@ companies:
   - Taufkirchen
 - name: yoummday GmbH
   city: Munich
-  careers_url: https://www.yoummday.com/de/jobs/
+  careers_url: https://www.yoummday.com/jobs/
   ats: public_board
   board_token: ''
   enabled: true
@@ -6031,7 +6031,7 @@ companies:
   - Oberschleißheim
 - name: Luxera Energy
   city: Munich
-  careers_url: https://join.com/en/features/paid-job-advertising
+  careers_url: https://join.com/companies/luxera-energy
   ats: public_board
   board_token: ''
   enabled: true
@@ -6040,7 +6040,7 @@ companies:
   - sustainability
   - battery storage
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
