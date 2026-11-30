@@ -3862,7 +3862,7 @@ def main():
     companies = (yaml.safe_load(args.config.read_text(encoding='utf-8')) or {}).get('companies', [])
     names = {n.casefold() for n in args.company or []}
     from src.matching import excluded_source
-    selected = [c for c in companies if c.get('city')=='Munich' and not excluded_source(c) and (not names or c['name'].casefold() in names) and (not args.pending or c.get('verification_status') != 'passed') and (not args.expansion or (c.get('source_origin')=='sustainability_expansion' or c.get('verification_status')=='replacement_route_github_pending'))]
+    selected = [c for c in companies if c.get('city')=='Munich' and not excluded_source(c) and (not names or c['name'].casefold() in names) and (not args.pending or c.get('verification_status') != 'passed') and (not args.expansion or (c.get('source_origin') in ('sustainability_expansion', 'munich_employer_expansion') or c.get('verification_status')=='replacement_route_github_pending'))]
     if not selected: ap.error('No companies match the selection')
     results = []
     for company in selected:
