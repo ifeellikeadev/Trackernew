@@ -51,39 +51,12 @@ jobs:
           python -m pip check
           python run.py --check-config
           python -m unittest discover -s tests -p test_munich_tracker.py
-      - name: Run relevance checks
-        run: python -m unittest discover -s tests -p test_hybrid_relevance.py
-      - name: Cache public embedding model
-        continue-on-error: true
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface/hub/models--intfloat--multilingual-e5-small
-          key: multilingual-e5-small-v1-${{ runner.os }}
-      - name: Prepare optional CPU embeddings
-        id: embeddings
-        continue-on-error: true
-        timeout-minutes: 12
-        env:
-          HF_HUB_DISABLE_TELEMETRY: '1'
-        run: |
-          python -m venv --system-site-packages "$RUNNER_TEMP/tracker-ml"
-          source "$RUNNER_TEMP/tracker-ml/bin/activate"
-          python -m pip install --index-url https://download.pytorch.org/whl/cpu 'torch>=2.6,<3'
-          python -m pip install 'transformers>=4.49,<5' sentencepiece
-          python -m src.hybrid_relevance --warmup
+          python -m unittest discover -s tests -p test_metadata_repair.py
       - name: Run scraper
         env:
           SCRAPE_TIER: all
-          TRACKER_EMBEDDINGS: ${{ steps.embeddings.outcome == 'success' && '1' || '0' }}
-          HF_HUB_OFFLINE: '1'
-          HF_HUB_DISABLE_TELEMETRY: '1'
         run: |
           set -o pipefail
-          if [ "$TRACKER_EMBEDDINGS" = '1' ]; then
-            source "$RUNNER_TEMP/tracker-ml/bin/activate"
-          else
-            echo 'Embedding setup unavailable; using rules-only relevance.'
-          fi
           mkdir -p diagnostics
           rm -f docs/scraper_health.json data/review_candidates.csv
           python -m src.main 2>&1 | tee diagnostics/scrape.log
