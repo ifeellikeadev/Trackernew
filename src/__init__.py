@@ -249,6 +249,7 @@ def location(value):
 
 NAV = re.compile(r'^(?:zum hauptinhalt springen|zum inhalt springen|skip to (?:main )?content|contact(?: us)?|kontakt|faqs?(?:.*)?|support|help(?:.*)?|review accommodations.*|privacy.*|datenschutz.*|impressum|legal(?: notice| information| disclaimer)?|cookie.*|sign in|log in|register|search(?: jobs)?|all jobs|view all jobs|careers|karriere|jobs|stellenangebote|open positions|job alerts?|talent community|benefits|our culture|about us|locations|saved jobs|actions|to the vacancies|apply unsolicited now|bewerberlogin|candidate login|my applications)$',re.I)
 APPLY = re.compile(r'^(?:apply(?: now| here| for this job)?|bewerben|jetzt bewerben|direkt bewerben|mehr erfahren|learn more|read more|details|view job|view details|job details|view|hier|here|to the complete job advertisement|zur stellenanzeige|zur stellenausschreibung|zur bewerbung|zur online bewerbung)$',re.I)
+from src.sustainability import family_for as sustainability_family
 ROLE = re.compile(r'\b(?:manager|management|engineer|engineering|consultant|specialist|analyst|coordinator|director|head|lead|developer|architect|officer|assistant|associate|buyer|intern|technician|scientist|designer|administrator|controller|accountant|nurse|sales|recruiter|werkstudent|praktikant|leiter|leitung|referent|berater|entwickler|projekt|mitarbeiter|sachbearbeiter|kaufmann|kauffrau|fachkraft|monteur|techniker|ingenieur)\w*\b',re.I)
 DETAIL = re.compile(r'/(?:jobs?|positions?|postings?|vacancies|stellenangebote|job-detail|o)/[^/?#]+',re.I)
 BAD_PATH = re.compile(r'(?:^|/)(?:zum hauptinhalt springen|zum inhalt springen|skip to (?:main )?content|contact|kontakt|faq|support|privacy|legal|accommodations|benefits|culture|alerts?|search|saved|saved-jobs|login|register|hvhapply|apply|application|bewerbung|bewerben)(?:/|$)',re.I)
@@ -361,7 +362,7 @@ def html_jobs(html,url):
         if not usable_title(title):
             for attr in ('title','aria-label'):
                 label=clean_label(a.get(attr,''))
-                if usable_title(label) and ROLE.search(label):title=label;break
+                if usable_title(label) and (ROLE.search(label) or sustainability_family(label)):title=label;break
         if parsed.scheme not in ('http','https') or parsed.path.lower().endswith(('.pdf','.png','.jpg','.css','.js')) or BAD_PATH.search(parsed.path):continue
         if NAV.fullmatch(title):continue
         if not is_vacancy_url(target):continue
@@ -375,7 +376,7 @@ def html_jobs(html,url):
                 jobs.append(dict(title='',location='',url=target,description='',posted_date='',_extraction='detail_link_unverified',_needs_title=True));continue
         if not usable_title(title):continue
         # A detail-looking path alone is insufficient for a generic label.
-        if not ROLE.search(title) and not re.search(r'\d|[0-9a-f]{8}-',parsed.path,re.I) and card is None:continue
+        if not (ROLE.search(title) or sustainability_family(title)) and not re.search(r'\d|[0-9a-f]{8}-',parsed.path,re.I) and card is None:continue
         loc=''
         if card is None:
             for parent in list(a.parents)[:3]:
@@ -396,7 +397,7 @@ def detail_title(html):
     heading=soup.select_one('h1,[itemprop="title"]')
     title=heading.get_text(' ',strip=True) if heading else ''
     # H1 fallback requires role evidence; generic page headings are not titles.
-    return title if usable_title(title) and ROLE.search(title) else ''
+    return title if usable_title(title) and (ROLE.search(title) or sustainability_family(title)) else ''
 
 def ashby_jobs(data):
     if not isinstance(data,dict) or not isinstance(data.get('jobs'),list):raise ValueError('Ashby jobs response shape invalid')
@@ -407,6 +408,34 @@ def ashby_jobs(data):
         jobs.append(dict(title=j['title'],location='; '.join(filter(None,loc)),url=j['jobUrl'],description=j.get('descriptionPlain') or description_text(j.get('descriptionHtml')),posted_date=j.get('publishedAt') or '',_date_raw=j.get('publishedAt') or '',_date_field='publishedAt',_date_kind='publication',_date_source=j['jobUrl'],_extraction='ashby_api'))
     return dedupe(jobs)
 '''
+
+# Module: src/sustainability.py
+_SOURCES['sustainability'] = r"""# Bilingual vacancy routing for the separate sustainability track.
+import re
+import unicodedata
+
+MATCH_TYPE = 'Sustainability role'
+
+def clean(title):
+    value = unicodedata.normalize('NFKC', str(title or '')).casefold()
+    value = value.translate(str.maketrans({'ä':'ae','ö':'oe','ü':'ue'}))
+    return ' '.join(re.findall(r'[^\W_]+', value))
+
+EXCLUDED = re.compile(r'\b(?:intern(?:s|ship)?|praktik\w*|werkstud\w*|working student|student assistant|thesis|abschlussarbeit\w*|ausbildung\w*|azubi\w*|trainee\w*|talent pool|open application|initiativbewerbung\w*|sales|vertrieb\w*|account executive|account manager|business development|marketing|recruit\w*|headhunt\w*|project\s*(?:manager|management|lead|director)\w*|(?:programme?|programm)\s*(?:manager|management|lead|director|leiter)\w*|(?:teil)?projekt\s*(?:manager|leiter|leitung|management)\w*)\b')
+ROLE = re.compile(r'\b(?:analyst\w*|specialist\w*|spezialist\w*|consultant\w*|consulting|manager\w*|management|officer\w*|associate\w*|coordinator\w*|koordinator\w*|controller\w*|reporting|data|daten\w*|berater\w*|beratung|referent\w*|beauftragt\w*|experte\w*|expert\w*|fachreferent\w*|wissenschaftler\w*|scientist\w*|researcher\w*|modellier\w*|model(?:l)?er\w*|ingenieur\w*|engineer\w*|fachkraft\w*|methodolog\w*|accountant\w*|editor\w*|auditor\w*|klimamanag\w*|umweltmanag\w*|nachhaltigkeitsmanag\w*|nachhaltigkeitsberat\w*|klimaschutzmanag\w*|umweltwissenschaft\w*|klimaschutzbeauftragt\w*|energie(?:effizienz)?berat\w*|nachhaltigkeitsbeauftragt\w*|nachhaltigkeitsreferent\w*|nachhaltigkeitsreport\w*|nachhaltigkeitsbericht\w*|umweltbeauftragt\w*|umweltgutacht\w*)\b')
+FAMILIES = [(label,re.compile(pattern)) for label,pattern in (
+    ('Carbon accounting & emissions', r'\b(?:carbon account\w*|carbon footprint\w*|carbon data|carbon analyst\w*|carbon management|carbon specialist\w*|greenhouse gas\w*|ghg|emissions? (?:account\w*|reporting|data|analyst\w*|inventory|management)|co2 ?bilanz\w*|treibhausgas\w*|emissionsdat\w*|emissionsbilanz\w*|thg ?bilanz\w*|klimabilanz\w*)\b'),
+    ('ESG, reporting & sustainable finance', r'\b(?:esg\w*|csrd|esrs|sustainable finance|responsible invest\w*|sustainability report\w*|nachhaltigkeitsbericht\w*|nachhaltigkeitsreport\w*|nachhaltige finanz\w*)\b'),
+    ('Environmental data, research & LCA', r'\b(?:environmental (?:data|scientist\w*|research\w*|analyst\w*|consult\w*|specialist\w*|management)|climate (?:data|scientist\w*|research\w*|modelling|modeling|model(?:l)?er\w*|risk)|life cycle assessment|lca|oekobilanz\w*|umweltdaten\w*|umweltanalys\w*|umweltforsch\w*|umweltwissenschaft\w*|umweltmanag\w*)\b'),
+    ('Sustainability, climate & energy efficiency', r'\b(?:sustainability|nachhaltig\w*|climate (?:action|strategy|policy|transition|analyst\w*|specialist\w*)|klimaschutz\w*|klimaanpassung\w*|klimamanag\w*|decarboni[sz]\w*|dekarbonis\w*|net zero|energy efficiency|energieeffizienz\w*|energieaudit\w*|air quality|luftreinhaltung\w*|luftqualitaet\w*)\b'),
+)]
+
+def family_for(title):
+    text=clean(title)
+    if EXCLUDED.search(text) or not ROLE.search(text):
+        return ''
+    return next((label for label,pattern in FAMILIES if pattern.search(text)), '')
+"""
 
 # Module: src/main.py
 _SOURCES['main'] = r'''"""Consolidated main implementation. See INSTALL.txt for migration details."""
@@ -431,6 +460,7 @@ from src.matching import title_decision, location_decision, related_role_candida
 from src.matching import filter_recent_jobs, parse_posted, date_decision, publication_date, usable_description
 from src.extraction import usable_title, dedupe, is_vacancy_url
 from src.tracker import update_tracker
+from src.sustainability import MATCH_TYPE, family_for
 from src.website import generate as generate_html
 from src.diagnostics import observe, new_row, finish, save_report, append_to_page
 logging.basicConfig(level=logging.INFO,format='%(asctime)s [%(levelname)s] %(message)s')
@@ -549,6 +579,10 @@ def scrape_all_any_city(companies,cv_profile,schedule=None):
                         enrich(job,details,source_city)
                         row['related_detail_fetch_attempts']=row.get('related_detail_fetch_attempts',0)+1
                     decision=role_decision(job,cv_profile)
+                    if not decision['keep']:
+                        family=family_for(job['title'])
+                        if family:
+                            decision=dict(keep=True, match_type=MATCH_TYPE, match_reason=family)
                     if decision['keep']:
                         job['match_type']=decision['match_type'];job['match_reason']=decision['match_reason']
                         if decision['match_type']=='Related role':row['related_roles_qualified']=row.get('related_roles_qualified',0)+1
@@ -562,12 +596,13 @@ def scrape_all_any_city(companies,cv_profile,schedule=None):
                         if len(row['title_rejection_details'])<20:row['title_rejection_details'].append({'title':job['title'],'url':job['url'],**decision})
                 row['title_rejected_samples']=[j['title'] for j in row['title_rejection_details'][:8]]
                 counts['title_matched']+=len(titled);confirmed=[]
-                for job in titled:
+                # Preserve PM detail-fetch priority under each source's runtime budget.
+                for job in sorted(titled,key=lambda item: item['match_type']==MATCH_TYPE):
                     loc_before=location_decision(job, source_city)
                     # Known outside/excluded locations do not need expensive details.
                     if loc_before['status'] not in ('outside','excluded') and job.get('url') and (loc_before['status']=='unconfirmed' or not usable_description(job.get('description')) or not publication_date(job) or job.get('_extraction') in ('amazon_public_search','public_embedded_jobs','workable_public_api')):
                         enrich_candidate(job,row,source_city)
-                    mismatch=background_decision(job,cv_profile)
+                    mismatch=background_decision(job,cv_profile) if job['match_type']!=MATCH_TYPE else {'keep':True}
                     if not mismatch['keep']:
                         row['title_rejected']+=1
                         row['title_rejection_details'].append({'title':job['title'],'url':job['url'],**mismatch})
@@ -587,6 +622,7 @@ def scrape_all_any_city(companies,cv_profile,schedule=None):
                     job['company']=company['name'];job['city']=loc.get('city') or 'Munich';job.pop('matched_city',None);confirmed.append(job)
                 counts['location_confirmed']+=len(confirmed)
                 row['eligible']=len(confirmed)
+                row['sustainability_eligible']=sum(j['match_type']==MATCH_TYPE for j in confirmed)
                 row['unknown_dates']=sum(publication_date(j) is None for j in confirmed)
                 row['missing_descriptions']=sum(not str(j.get('description') or '').strip() for j in confirmed)
                 row['short_descriptions']=sum(bool(str(j.get('description') or '').strip()) and not usable_description(j.get('description')) for j in confirmed)
@@ -3596,6 +3632,7 @@ from typing import Any, Callable
 
 from src.matching import allowed_job
 from src.matching import excluded_seniority
+from src.sustainability import MATCH_TYPE
 from src.matching import sort_key
 from src.matching import filter_recent_jobs, prune_old_rows, publication_date, parse_posted, today_local
 from src.extraction import canonical_job_url
@@ -3702,7 +3739,7 @@ def load_or_create(path: Path) -> Workbook:
     ws.column_dimensions['C'].width = max(ws.column_dimensions['C'].width, 21)
     for row in range(ws.max_row, 1, -1):
         record = {col: ws.cell(row, i + 1).value for i, col in enumerate(COLUMNS)}
-        if excluded_seniority(record.get('Job Title')) or not allowed_job({'city':record.get('City'), 'company':record.get('Company'), 'url':record.get('URL'), 'location':record.get('Location')}):
+        if (record.get('Match Type') != MATCH_TYPE and excluded_seniority(record.get('Job Title'))) or not allowed_job({'city':record.get('City'), 'company':record.get('Company'), 'url':record.get('URL'), 'location':record.get('Location')}):
             ws.delete_rows(row)
     return wb
 
@@ -3791,7 +3828,7 @@ def _update_sheet(
     row_builder: Callable[[dict[str, Any], str], list],
 ) -> dict[str, int]:
     ws = wb[sheet_name]
-    new_jobs = [j for j in filter_recent_jobs(new_jobs) if allowed_job(j) and not excluded_seniority(j.get('title'))]
+    new_jobs = [j for j in filter_recent_jobs(new_jobs) if allowed_job(j) and (j.get('match_type') == MATCH_TYPE or not excluded_seniority(j.get('title')))]
     age_pruned = prune_old_rows(ws, columns)
     lookup = {name: columns.index(name) + 1 for name in columns}
     descriptions = read_descriptions(wb)
@@ -4080,6 +4117,7 @@ import yaml
 from openpyxl import load_workbook
 from src.matching import allowed_job, excluded_seniority, parse_posted, area_priority
 from src.tracker import read_descriptions, job_identity, NEW_ROW_FILL
+from src.sustainability import MATCH_TYPE
 
 ROOT = Path(__file__).resolve().parent.parent
 TRACKER_FILE = ROOT / 'data' / 'job_tracker.xlsx'
@@ -4100,7 +4138,7 @@ def _records(wb):
         record = dict(zip(headers, (c.value for c in cells)))
         company, url = record.get('Company'), record.get('URL')
         loc, title = record.get('Location'), record.get('Job Title')
-        if not title or excluded_seniority(title) or not allowed_job(dict(city=record.get('City'),company=company,url=url,location=loc)):
+        if not title or (record.get('Match Type') != MATCH_TYPE and excluded_seniority(title)) or not allowed_job(dict(city=record.get('City'),company=company,url=url,location=loc)):
             continue
         if record.get('Match Type') == 'Related role' and not related_enabled:
             continue
@@ -4114,6 +4152,8 @@ def _records(wb):
         result.append(dict(company=company or 'Employer unspecified', url=url, title=title, location=loc,
                            date=date.isoformat() if date else '', rank=area_priority(loc)[0],
                            new=getattr(getattr(cells[0].fill, 'start_color', None), 'rgb', None) == NEW_ROW_FILL.start_color.rgb,
+                           track='sustainability' if record.get('Match Type') == MATCH_TYPE else 'pm',
+                           category=(record.get('Match Reason') or '') if record.get('Match Type') == MATCH_TYPE else '',
                            description=descriptions.get(job_identity(company, url), '')))
     return sorted(result, key=lambda r: (not r['new'], -dt.date.fromisoformat(r['date']).toordinal() if r['date'] else 0,
                                          r['rank'], str(r['company']).casefold(), str(r['title']).casefold()))
@@ -4122,11 +4162,12 @@ def _records(wb):
 def _card(job):
     e = lambda text: escape(str(text or ''), quote=True)
     badge = '<span class="badge">New to tracker</span>' if job['new'] else ''
+    category = f'<p class="category">{e(job["category"])}</p>' if job['category'] else ''
     date = '<time datetime="{0}">{0}</time>'.format(e(job['date'])) if job['date'] else 'Unknown'
     desc = ('<div class="description-text" tabindex="0" aria-label="Captured job description">' + e(job['description']) + '</div>'
             if job['description'] else '<p class="muted">Description not captured. Check the original posting.</p>')
-    return f"""<article class="job" data-new="{int(job['new'])}">
-      <div class="role">{badge}<h2>{e(job['title'])}</h2><p class="company">{e(job['company'])}</p>
+    return f"""<article class="job" data-new="{int(job['new'])}" data-track="{job['track']}">
+      <div class="role">{badge}<h2>{e(job['title'])}</h2><p class="company">{e(job['company'])}</p>{category}
         <p class="location">{e(job['location'])}</p><p class="posted">Posted: {date}</p>
         <a class="original" href="{e(job['url'])}" target="_blank" rel="noopener noreferrer">Open original posting &nearr;</a></div>
       <section class="description" aria-label="Job description"><h3>Job description</h3>{desc}</section></article>"""
@@ -4137,6 +4178,14 @@ STYLE = """
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main,.header-inner{max-width:1320px;margin:auto;padding:0 24px}header{background:var(--surface);border-bottom:1px solid var(--line)}.header-inner{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:750}h1{font-size:clamp(26px,4vw,36px);margin:24px 0 2px;letter-spacing:-.03em}.intro,.muted,.location,.posted{color:var(--muted)}.intro{margin:0 0 18px;font-size:13px}.toolbar{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:end;flex-wrap:wrap}.search{display:grid;gap:4px;flex:1 1 270px;min-width:0;font-size:13px;font-weight:650}input[type=search],button{font:inherit;border:1px solid var(--line);border-radius:7px;min-height:40px;padding:7px 11px;background:var(--surface);color:var(--ink)}input[type=search]{width:100%}button{cursor:pointer}button:disabled{opacity:.6;cursor:default}.check{display:flex;align-items:center;gap:6px;min-height:40px}.export{background:var(--accent);color:var(--surface);border-color:transparent;font-weight:650}a{color:var(--accent)}a:focus-visible,button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.results{margin:14px 0 10px;color:var(--muted);font-size:13px}.jobs{display:grid;gap:10px}.job{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:22px;border:1px solid var(--line);border-radius:12px;padding:15px 18px;background:var(--surface);overflow-wrap:anywhere}.role h2{font-size:18px;line-height:1.28;margin:0 0 5px}.role p{margin:3px 0;font-size:13px}.company{font-weight:650}.original{display:inline-block;margin-top:8px;font-size:13px;font-weight:650}.badge{display:inline-block;margin:0 0 6px;padding:1px 7px;border-radius:4px;color:var(--accent);background:var(--soft);font-size:11px;font-weight:700}.description{border-left:1px solid var(--line);padding-left:18px;min-width:0}.description h3{margin:0 0 6px;font-size:12px}.description p,.description-text{font-size:13px;margin:0}.description-text{white-space:pre-wrap;max-height:12rem;overflow:auto;scrollbar-gutter:stable;padding-right:6px}.description-text.expanded{max-height:none;overflow:visible}.description button{margin-top:7px;min-height:29px;font-size:12px;padding:3px 8px}.health-panel{max-width:1272px;margin:22px auto;padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}summary{cursor:pointer}.health-panel summary span{font-size:12px;color:var(--muted)}.scroll-wrap{overflow:auto;max-height:450px}table{border-collapse:collapse;font-size:12px}th,td{text-align:left;vertical-align:top;padding:6px 9px;border-bottom:1px solid var(--line)}td:last-child{min-width:270px;overflow-wrap:anywhere}.footnote{font-size:12px;color:var(--muted);margin:20px 0}
 @media(max-width:700px){main,.header-inner{padding:0 13px}.toolbar{align-items:center}.job{grid-template-columns:1fr;gap:12px;padding:12px}.description{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}.health-panel{margin:20px 13px}}@media(prefers-color-scheme:dark){:root{--bg:#10202a;--surface:#182c38;--ink:#eef5f8;--muted:#bed0da;--line:#46616f;--accent:#94ead0;--soft:#243e43}}
 """
+STYLE += """
+.track-controls{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.track-controls[hidden],.track-section[hidden]{display:none}
+.track-controls button{font:inherit;font-weight:650;cursor:pointer;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);padding:8px 12px}
+.track-controls button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 -2px var(--accent)}
+.track-controls button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.track-section{margin:18px 0 30px}.track-section>h2{font-size:1.28rem;margin:0 0 7px}.category,.track-empty{color:var(--muted);font-size:.87rem}
+"""
 SCRIPT = """
 (() => {
   const board = document.querySelector('#tracker');
@@ -4146,19 +4195,34 @@ SCRIPT = """
   const reset = board.querySelector('#reset');
   const download = board.querySelector('#download');
   const count = board.querySelector('#result-count');
-  const empty = board.querySelector('#empty-results');
+  const switches = [...board.querySelectorAll('[data-switch-track]')];
+  const sections = [...board.querySelectorAll('[data-track-section]')];
+  let track = 'pm';
+  for (const button of switches) {
+    button.addEventListener('click', () => {track=button.dataset.switchTrack;update();});
+  }
   const norm = s => s.normalize('NFKD').replace(/\\p{M}/gu,'').toLowerCase();
   const text = (card, selector) => card.querySelector(selector)?.textContent.trim() || '';
-  const index = cards.map(card => ({card, value:norm(['h2','.company','.location','.description-text'].map(s=>text(card,s)).join(' '))}));
+  const index = cards.map(card => ({card, value:norm(['h2','.company','.location','.category','.description-text'].map(s=>text(card,s)).join(' '))}));
   function update() {
     const terms = norm(query.value.trim()).split(/\\s+/).filter(Boolean);
     let visible = 0;
+    let total = 0;
+    for (const button of switches) button.setAttribute('aria-pressed',String(button.dataset.switchTrack === track));
+    for (const section of sections) section.hidden = section.dataset.trackSection !== track;
     for (const {card,value} of index) {
-      card.hidden = (news.checked && card.dataset.new !== '1') || !terms.every(term => value.includes(term));
+      if (card.dataset.track === track) total++;
+      card.hidden = card.dataset.track !== track || (news.checked && card.dataset.new !== '1') || !terms.every(term => value.includes(term));
       if (!card.hidden) visible++;
     }
-    count.textContent = `${visible} of ${cards.length} jobs shown`;
-    empty.hidden = visible !== 0;
+    count.textContent = `${visible} of ${total} jobs shown`;
+    for (const section of sections) {
+      const message = section.querySelector('.track-empty');
+      if (!section.hidden) {
+        message.hidden = visible !== 0;
+        message.textContent = total ? 'No jobs match your filters. Try clearing them.' : 'No jobs tracked in this section yet. Check back after the next scrape.';
+      }
+    }
     download.disabled = visible === 0;
   }
   query.addEventListener('input',update);
@@ -4183,6 +4247,7 @@ SCRIPT = """
     const jobs=cards.filter(card=>!card.hidden).map(card=>({
       title:text(card,'h2'), company:text(card,'.company'), location:text(card,'.location'),
       posted_date:card.querySelector('time')?.dateTime || null, url:card.querySelector('.original').href,
+      track:card.dataset.track, category:text(card,'.category') || null,
       new_to_tracker:card.dataset.new==='1', description:text(card,'.description-text') || null
     }));
     const blob=new Blob([JSON.stringify(jobs,null,2)+'\\n'],{type:'application/json;charset=utf-8'});
@@ -4191,6 +4256,7 @@ SCRIPT = """
     board.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   board.querySelector('.toolbar').hidden=false;
+  board.querySelector('.track-controls').hidden=false;
   update();
 })();
 """
@@ -4206,17 +4272,27 @@ def generate(tracker_path=TRACKER_FILE, output_path=OUTPUT_FILE):
         finally:
             wb.close()
     stamp = dt.datetime.now(dt.timezone.utc).strftime('%d %b %Y, %H:%M UTC')
-    cards = ''.join(_card(r) for r in records)
+    tracks = (('pm','PM jobs'),('sustainability','Sustainability & ESG jobs'))
+    groups = {key: [r for r in records if r['track'] == key] for key, _ in tracks}
+    controls, sections = [], []
+    for key, label in tracks:
+        roles = groups[key]
+        label = escape(label)
+        controls.append(f'<button type="button" data-switch-track="{key}" aria-controls="track-{key}" aria-pressed="{str(key == "pm").lower()}">{label} ({len(roles)})</button>')
+        cards = ''.join(_card(r) for r in roles)
+        empty = '<p class="track-empty"' + (' hidden' if roles else '') + '>No jobs tracked in this section yet.</p>'
+        sections.append(f'<section class="track-section" id="track-{key}" data-track-section="{key}" aria-labelledby="heading-{key}"><h2 id="heading-{key}">{label}</h2>{empty}<div class="jobs">{cards}</div></section>')
     captured = sum(bool(r['description']) for r in records)
     new = sum(r['new'] for r in records)
     page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1"><title>Munich Job Tracker</title><style>{STYLE}</style></head>
     <body><header><div class="header-inner"><span class="brand">Job Tracker</span><a href="#scraper-health" id="health-link" hidden>Source health</a></div></header>
     <main id="tracker"><h1>Munich-area jobs</h1><p class="intro">{len(records)} tracked &middot; {new} new to the tracker &middot; {captured} with captured text<br>Page generated: {stamp}</p>
+    <nav class="track-controls" aria-label="Job sections" hidden>{''.join(controls)}</nav>
     <div class="toolbar" hidden><label class="search" for="query">Search jobs and descriptions<input type="search" id="query" placeholder="Try a role, employer, or skill"></label>
     <label class="check"><input type="checkbox" id="new-only"> New only</label><button type="button" id="reset">Clear filters</button><button type="button" id="download" class="export">Download jobs for AI</button></div>
-    <p id="result-count" class="results" aria-live="polite">{len(records)} jobs</p><p id="empty-results" {'hidden' if records else ''}>No jobs match. Try clearing the filters, or check source health if the tracker is empty.</p>
-    <div class="jobs">{cards}</div><p class="footnote">Descriptions show the text captured by the scraper, without shortening it on this page. Some sources may provide only part of the posting. New means added in the latest tracker update. The tracker keeps postings up to 21 days old plus undated listings.</p></main>
+    <p id="result-count" class="results" aria-live="polite"></p>
+    {''.join(sections)}<p class="footnote">Descriptions show the text captured by the scraper, without shortening it on this page. Some sources may provide only part of the posting. New means added in the latest tracker update. The tracker keeps postings up to 21 days old plus undated listings.</p></main>
     <script>{SCRIPT}</script></body></html>"""
     output_path.parent.mkdir(parents=True, exist_ok=True)
     temporary = output_path.with_suffix('.tmp')
