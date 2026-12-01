@@ -11,18 +11,19 @@ DESC = ('Lead cross functional project delivery and manage governance, suppliers
         'Create schedules, coordinate milestones, manage budgets and report progress to senior stakeholders.')
 
 class MetadataRepair(TestCase):
-    def test_existing_row_backfill_and_preserve_score(self):
+    def test_existing_row_backfill_and_preserve_description(self):
         today = matching.today_local().isoformat()
         original = dict(title='Project Manager',location='Munich',city='Munich',company='Employer',url='https://example.org/jobs/1?utm_source=old')
         with TemporaryDirectory() as temporary:
             path = Path(temporary)/'tracker.xlsx'
             tracker.update_tracker(path,[original])
-            refreshed = dict(original,url='https://example.org/jobs/1',posted_date=today,relevance_score=7,relevance_evidence='Delivery')
+            refreshed = dict(original,url='https://example.org/jobs/1',posted_date=today,description=DESC)
             result = tracker.update_tracker(path,[refreshed])
-            self.assertEqual((result['added'],result['dates_backfilled'],result['scores_backfilled']),(0,1,1))
-            tracker.update_tracker(path,[dict(original,relevance_score=None,relevance_evidence='')])
+            self.assertEqual((result['added'],result['dates_backfilled'],result['descriptions_updated']),(0,1,1))
+            tracker.update_tracker(path,[dict(original,description='')])
             wb = load_workbook(path)
-            self.assertEqual((wb.active['A2'].value,wb.active['I2'].value,wb.active['J2'].value,wb.active.max_row),(today,7,'Delivery',2))
+            self.assertEqual((wb['Jobs']['A2'].value,wb['Jobs'].max_row),(today,2))
+            self.assertEqual(tracker.read_descriptions(wb)[tracker.job_identity(original['company'],refreshed['url'])],DESC)
             wb.close()
 
     def test_only_description_from_vacancy_and_explicit_date(self):
@@ -70,4 +71,4 @@ class MetadataRepair(TestCase):
                 jobs,_,reports=main.scrape_all_any_city([company],{'title_must_match':['project manager']})
             self.assertEqual(len(jobs),1)
             self.assertEqual(fetch.call_count,1 if blocked else 2)
-            self.assertEqual(reports[0]['missing_both'],int(blocked))
+            self.assertEqual(reports[0]['missing_descriptions'],int(blocked))

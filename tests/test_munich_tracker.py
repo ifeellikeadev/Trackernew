@@ -38,34 +38,46 @@ class MunichTrackerTest(unittest.TestCase):
         self.assertTrue(main.excluded({'name':'test', 'city':'Munich', 'source_region':'UAE'}))
         self.assertTrue(main.excluded({'name':'test', 'city':'Berlin'}))
 
-    def test_score_is_written_and_updated_without_filtering(self):
+    def test_description_is_saved_and_published_without_scores(self):
+        from bs4 import BeautifulSoup
+        body = '=TEXT NOT A FORMULA\n' + ('Delivery in M\u00fcnchen: coordinate vendors.\n' * 1600) + '<img src=x onerror=alert(1)> END'
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)/'job_tracker.xlsx'; page = Path(tmp)/'index.html'
             wb=Workbook(); ws=wb.active; ws.title='Jobs'
-            ws.append(tracker.COLUMNS[:8]);ws.append(['','Old UAE','Dubai','Project Manager','Dubai','https://example.com/job/124','',''])
+            ws.append(tracker.COLUMNS+['Relevance Score (1-10)', 'Relevance Evidence', 'Requirements to Check'])
+            ws.append(['','Old UAE','Dubai','Project Manager','Dubai','https://example.com/job/124','','',7,'',''])
             wb.create_sheet('Abu Dhabi'); wb.save(path); wb.close()
-            job = dict(self.candidate); matching.score_jobs([job],self.profile)
-            unknown = dict(job, url='https://example.com/job/125', relevance_score=None, relevance_evidence='', relevance_notes='Job description unavailable or too short')
-            tracker.update_tracker(path,[job,unknown],min_score=10,related_roles_enabled=False)
-            tracker.update_tracker(path,[dict(job,relevance_score=2)],min_score=10,related_roles_enabled=False)
-            wb=load_workbook(path)
-            self.assertNotIn('Abu Dhabi',wb.sheetnames)
-            self.assertEqual(wb['Jobs'].max_row,3)
-            self.assertEqual(wb['Jobs'].cell(2,tracker.COLUMNS.index('Relevance Score (1-10)')+1).value,2)
-            wb.close()
+            job = dict(self.candidate, description=body)
+            unknown = dict(job, url='https://example.com/job/125', title='Programme Lead', description='')
+            tracker.update_tracker(path,[job,unknown],related_roles_enabled=False)
+            tracker.update_tracker(path,[dict(job,description='Short retry')],related_roles_enabled=False)
+            with path.open('rb') as handle:
+                wb=load_workbook(handle)
+                self.assertNotIn('Abu Dhabi',wb.sheetnames)
+                self.assertEqual(wb['Jobs'].max_row,3)
+                self.assertEqual([c.value for c in wb['Jobs'][1]],tracker.COLUMNS)
+                self.assertEqual(wb[tracker.DESCRIPTION_SHEET]['D2'].data_type, 's')
+                self.assertEqual(tracker.read_descriptions(wb)[tracker.job_identity(job['company'],job['url'])],body)
+                wb.close()
             website.generate(path,page)
             html=page.read_text(encoding='utf-8')
-            self.assertIn('2/10',html);self.assertIn('Not scored',html);self.assertNotIn('Dubai',html)
+            soup=BeautifulSoup(html, 'html.parser')
+            self.assertEqual(soup.select_one('.description-text').get_text(),body)
+            self.assertFalse(soup.select('article img'))
+            self.assertIn('Description not captured',html)
+            self.assertNotIn('CV relevance',html)
+            self.assertNotIn('Dubai',html)
 
-    def test_pipeline_scores_only_after_match(self):
+    def test_pipeline_keeps_captured_description_and_does_not_score(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(main,'ROOT',Path(tmp)), \
              patch.object(main,'HEALTH_FILE',Path(tmp)/'health.json'), \
              patch.object(main,'scrape_company',return_value=[dict(self.candidate)]), \
              patch.object(main,'fetch_job_details',return_value=({},'')),patch.object(main.time,'sleep'):
             jobs,_,rows=main.scrape_all_any_city([{'name':'Test Employer','city':'Munich','careers_url':'https://example.com/jobs'}],self.profile)
         self.assertEqual(len(jobs),1)
-        self.assertGreater(jobs[0]['relevance_score'],1)
-        self.assertEqual(rows[0]['score_rejected'],0)
+        self.assertNotIn('relevance_score',jobs[0])
+        self.assertEqual(jobs[0]['description'],self.candidate['description'])
+        self.assertEqual(rows[0]['missing_descriptions'],0)
 
     def test_eu_greenhouse_uses_public_board(self):
         with patch.object(scrapers, 'scrape_html_board', return_value=[]) as reader:
@@ -123,3 +135,15 @@ class MunichTrackerTest(unittest.TestCase):
         for name in ('Celonis','Fluence','TenneT','Linde'):
             self.assertEqual(companies[name]['verification_status'],'replacement_route_github_pending')
         self.assertIsNotNone(scrapers._WORKDAY_URL_RE.match(companies['Fluence']['careers_url']))
+
+    def test_lever_keeps_qualification_and_additional_sections(self):
+        from types import SimpleNamespace
+        feed = [{'text':'Project Manager','hostedUrl':'https://jobs.lever.co/employer/123',
+                 'descriptionBodyPlain':'Own programme delivery.',
+                 'lists':[{'text':'Required qualifications','content':'<li>German C1</li><li>Five years of delivery</li>'}],
+                 'additionalPlain':'Additional working conditions.'}]
+        with patch.object(scrapers,'_safe_get',return_value=SimpleNamespace(json=lambda:feed)):
+            job, = scrapers.scrape_lever('Employer','employer')
+        self.assertIn('Required qualifications\n',job['description'])
+        self.assertIn('German C1',job['description'])
+        self.assertTrue(job['description'].endswith('Additional working conditions.'))
