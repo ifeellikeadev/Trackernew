@@ -119,7 +119,7 @@ def observe(row):
     finally:logger.removeHandler(handler)
 
 def new_row(company):
-    return dict(company=company['name'],url=company.get('careers_url',''),status='',requests=0,raw_candidates=0,date_rejected=0,extraction_unresolved=0,title_rejected=0,location_rejected=0,score_rejected=0,eligible=0,unknown_dates=0,unscored=0,missing_both=0,detail_fetches=0,methods=[],issues=[],seconds=0)
+    return dict(company=company['name'],url=company.get('careers_url',''),status='',requests=0,raw_candidates=0,date_rejected=0,extraction_unresolved=0,title_rejected=0,location_rejected=0,eligible=0,unknown_dates=0,missing_descriptions=0,short_descriptions=0,detail_fetches=0,methods=[],issues=[],seconds=0)
 
 def finish(row,error=None):
     stats=row.get('pagination') or {}
@@ -164,13 +164,13 @@ def finish(row,error=None):
 def save_report(rows,path):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     from collections import Counter
-    summary = dict(source_statuses=dict(Counter(r['status'] for r in rows)), regions=dict(Counter(r.get('source_region', 'unknown') for r in rows)), eligible=sum(r.get('eligible', 0) for r in rows), location_review=sum(r.get('location_unconfirmed', 0) for r in rows), **{k:sum(r.get(k,0) for r in rows) for k in ('unknown_dates','unscored','missing_both')})
+    summary = dict(source_statuses=dict(Counter(r['status'] for r in rows)), regions=dict(Counter(r.get('source_region', 'unknown') for r in rows)), eligible=sum(r.get('eligible', 0) for r in rows), location_review=sum(r.get('location_unconfirmed', 0) for r in rows), **{k:sum(r.get(k,0) for r in rows) for k in ('unknown_dates','missing_descriptions','short_descriptions')})
     path.write_text(json.dumps({'summary':summary,'generated_at':datetime.now(timezone.utc).isoformat(),'scope':'This reports extracted candidates, not proof that every vacancy was retrieved. Empty is not a certified no-vacancy result. Eligible is before tracker deduplication.','companies':rows},indent=2),encoding='utf-8')
 
 def append_to_page(rows,path):
     path=Path(path)
     if not path.exists():return
-    cols=['company','status','diagnosis','title_recovered','title_unresolved','raw_candidates','date_rejected','extraction_unresolved','title_rejected','location_rejected','location_unconfirmed','score_rejected','eligible','unknown_dates','unscored','missing_both','detail_fetches','requests','seconds']
+    cols=['company','status','diagnosis','title_recovered','title_unresolved','raw_candidates','date_rejected','extraction_unresolved','title_rejected','location_rejected','location_unconfirmed','eligible','unknown_dates','missing_descriptions','short_descriptions','detail_fetches','requests','seconds']
     headers=''.join('<th>'+html.escape(c.replace('_',' ').title())+'</th>' for c in cols)
     body=[]
     for row in rows:
@@ -182,7 +182,7 @@ def append_to_page(rows,path):
             details += '<br>Pagination: ' + html.escape(json.dumps(row['pagination']))
         if row.get('unresolved_samples'):
             details += '<br>Unresolved examples: ' + html.escape(json.dumps(row['unresolved_samples'],ensure_ascii=False))
-        for key in ('date_decisions','date_rejected_samples','date_kept_samples','location_rejected_samples','title_rejection_details','score_rejected_samples'):
+        for key in ('date_decisions','date_rejected_samples','date_kept_samples','location_rejected_samples','title_rejection_details'):
             if row.get(key):details += '<br>'+html.escape(key.replace('_',' ').title())+': '+html.escape(json.dumps(row[key],ensure_ascii=False))
         samples=html.escape('; '.join(row.get('title_rejected_samples',[])))
         details += '<br>Rejected-title examples: '+samples if samples else ''
@@ -197,7 +197,7 @@ def append_to_page(rows,path):
     start='<!-- TRACKER_HEALTH_START -->';end='<!-- TRACKER_HEALTH_END -->'
     if start in text and end in text:
         a=text.index(start);b=text.index(end,a)+len(end);text=text[:a]+text[b:]
-    path.write_text(text.replace('</body>',start+section+end+'</body>'),encoding='utf-8')
+    path.write_text(text.replace('id="health-link" hidden', 'id="health-link"').replace('</body>',start+section+end+'</body>'),encoding='utf-8')
 '''
 
 # Module: src/extraction.py
@@ -214,6 +214,21 @@ from bs4 import BeautifulSoup
 
 def plain(value):
     return BeautifulSoup(str(value or ''),'html.parser').get_text(' ',strip=True)
+
+def description_text(value):
+    """Keep paragraph/list boundaries without rendering employer-supplied markup."""
+    source = str(value or '')
+    if not re.search(r'</?[a-zA-Z][^>]*>', source):
+        return source.strip()
+    soup = BeautifulSoup(source, 'html.parser')
+    for tag in soup(['script','style','template','noscript']):
+        tag.decompose()
+    for tag in soup(['p','h1','h2','h3','h4','h5','h6','br','li','div','tr']):
+        tag.insert_before('\n' if tag.name != 'li' else '\n\u2022 ')
+        if tag.name != 'br':
+            tag.insert_after('\n')
+    return '\n'.join(line for line in (' '.join(x.split()) for x in soup.get_text().splitlines()) if line)
+
 
 def walk(value):
     if isinstance(value,dict):
@@ -304,7 +319,7 @@ def structured_jobs(html,url):
             if not usable_title(title) or not isinstance(target,str) or not target:continue
             target=resolve_job_url(document_base(soup,url),target)
             if urlparse(target).scheme not in ('http','https'):continue
-            jobs.append(dict(title=title,location=location(item.get('jobLocation')),url=target,description=plain(item.get('description')),posted_date=item.get('datePosted') or '',_date_raw=item.get('datePosted') or '',_date_field='datePosted',_date_kind='publication',_date_source=url,_extraction='jsonld'))
+            jobs.append(dict(title=title,location=location(item.get('jobLocation')),url=target,description=description_text(item.get('description')),posted_date=item.get('datePosted') or '',_date_raw=item.get('datePosted') or '',_date_field='datePosted',_date_kind='publication',_date_source=url,_extraction='jsonld'))
     return dedupe(jobs)
 
 def dedupe(jobs):
@@ -389,7 +404,7 @@ def ashby_jobs(data):
     for j in data['jobs']:
         if j.get('isListed') is False or not j.get('title') or not j.get('jobUrl'):continue
         loc=[j.get('location','')]+[x.get('location','') for x in j.get('secondaryLocations',[]) if isinstance(x,dict)]
-        jobs.append(dict(title=j['title'],location='; '.join(filter(None,loc)),url=j['jobUrl'],description=j.get('descriptionPlain') or plain(j.get('descriptionHtml')),posted_date=j.get('publishedAt') or '',_date_raw=j.get('publishedAt') or '',_date_field='publishedAt',_date_kind='publication',_date_source=j['jobUrl'],_extraction='ashby_api'))
+        jobs.append(dict(title=j['title'],location='; '.join(filter(None,loc)),url=j['jobUrl'],description=j.get('descriptionPlain') or description_text(j.get('descriptionHtml')),posted_date=j.get('publishedAt') or '',_date_raw=j.get('publishedAt') or '',_date_field='publishedAt',_date_kind='publication',_date_source=j['jobUrl'],_extraction='ashby_api'))
     return dedupe(jobs)
 '''
 
@@ -412,7 +427,7 @@ import yaml
 sys.path.insert(0,str(Path(__file__).resolve().parent.parent))
 from src.scrapers import scrape_company, fetch_job_details, reset_headless_budget, detail_access_blocked
 from src.diagnostics import source_budget
-from src.matching import title_decision, location_decision, score_jobs, related_role_candidate, role_decision, background_decision
+from src.matching import title_decision, location_decision, related_role_candidate, role_decision, background_decision
 from src.matching import filter_recent_jobs, parse_posted, date_decision, publication_date, usable_description
 from src.extraction import usable_title, dedupe, is_vacancy_url
 from src.tracker import update_tracker
@@ -550,7 +565,7 @@ def scrape_all_any_city(companies,cv_profile,schedule=None):
                 for job in titled:
                     loc_before=location_decision(job, source_city)
                     # Known outside/excluded locations do not need expensive details.
-                    if loc_before['status'] not in ('outside','excluded') and job.get('url') and (loc_before['status']=='unconfirmed' or not usable_description(job.get('description')) or not publication_date(job)):
+                    if loc_before['status'] not in ('outside','excluded') and job.get('url') and (loc_before['status']=='unconfirmed' or not usable_description(job.get('description')) or not publication_date(job) or job.get('_extraction') in ('amazon_public_search','public_embedded_jobs','workable_public_api')):
                         enrich_candidate(job,row,source_city)
                     mismatch=background_decision(job,cv_profile)
                     if not mismatch['keep']:
@@ -567,27 +582,25 @@ def scrape_all_any_city(companies,cv_profile,schedule=None):
                         continue
                     if loc['status']=='unconfirmed':
                         row['location_unconfirmed']+=1
-                        review_rows.append(dict(company=company['name'],title=job['title'],location=job.get('location',''),url=job['url'],relevance_score='',review_reason='Matching title; explicit workplace could not be confirmed',location_status='unconfirmed'))
+                        review_rows.append(dict(company=company['name'],title=job['title'],location=job.get('location',''),url=job['url'],review_reason='Matching title; explicit workplace could not be confirmed',location_status='unconfirmed'))
                         continue
                     job['company']=company['name'];job['city']=loc.get('city') or 'Munich';job.pop('matched_city',None);confirmed.append(job)
                 counts['location_confirmed']+=len(confirmed)
-                eligible=score_jobs(confirmed,cv_profile)
-                row['score_rejected']=0;row['eligible']=len(eligible)
-                row['score_rejected_samples']=[]
-                row['unknown_dates']=sum(publication_date(j) is None for j in eligible)
-                row['unscored']=sum(j.get('relevance_score') is None for j in eligible)
-                row['missing_both']=sum(publication_date(j) is None and j.get('relevance_score') is None for j in eligible)
-                jobs.extend(eligible);counts['ok' if raw else 'empty']+=1
+                row['eligible']=len(confirmed)
+                row['unknown_dates']=sum(publication_date(j) is None for j in confirmed)
+                row['missing_descriptions']=sum(not str(j.get('description') or '').strip() for j in confirmed)
+                row['short_descriptions']=sum(bool(str(j.get('description') or '').strip()) and not usable_description(j.get('description')) for j in confirmed)
+                jobs.extend(confirmed);counts['ok' if raw else 'empty']+=1
         except Exception as exc:
             error=exc;counts['errored']+=1;logger.exception('FAILED %s',company['name'])
         row['runtime_budget']=budget.diagnostics() if budget else {}
         if budget and budget.expired:row['issues'].append('Source runtime budget exhausted; coverage incomplete; partial candidates retained and remaining details skipped.')
         if budget and not budget.enforced:row['issues'].append('Source deadline enforcement unavailable in this runtime; cooperative checks only.')
         row['seconds']=round(time.monotonic()-start,2)
-        row['funnel_accounted']=sum(row.get(k,0) for k in ('date_rejected','extraction_unresolved','title_rejected','location_rejected','location_unconfirmed','score_rejected','eligible'))
+        row['funnel_accounted']=sum(row.get(k,0) for k in ('date_rejected','extraction_unresolved','title_rejected','location_rejected','location_unconfirmed','eligible'))
         row['funnel_balanced']=row['funnel_accounted']==row['raw_candidates']
         finish(row,error);reports.append(row)
-        logger.info('HEALTH %s | %s | raw=%d date=%d unresolved=%d title=%d outside=%d location_review=%d score=%d eligible=%d',company['name'],row['status'],row['raw_candidates'],row['date_rejected'],row['extraction_unresolved'],row['title_rejected'],row['location_rejected'],row['location_unconfirmed'],row['score_rejected'],row['eligible'])
+        logger.info('HEALTH %s | %s | raw=%d date=%d unresolved=%d title=%d outside=%d location_review=%d eligible=%d',company['name'],row['status'],row['raw_candidates'],row['date_rejected'],row['extraction_unresolved'],row['title_rejected'],row['location_rejected'],row['location_unconfirmed'],row['eligible'])
         time.sleep(.3)
     counts['source_statuses']=dict(Counter(row['status'] for row in reports))
     save_report(reports,HEALTH_FILE)
@@ -604,9 +617,7 @@ def run():
     jobs,counts,reports=scrape_all_any_city(companies,profile,configuration.get('scrape_schedule'))
     if not reports or not any(row.get('raw_candidates',0)>row.get('extraction_unresolved',0) for row in reports) or all(row['status'] in ('ERROR','FAILED_OR_BLOCKED','EMPTY_UNVERIFIED','EXTRACTION_INCOMPLETE') for row in reports):
         raise RuntimeError('No usable source results; existing tracker and webpage retained.')
-    from src.hybrid_relevance import hybrid_rank
-    hybrid_rank(jobs,profile)  # Outside individual source timers; never changes vacancy inclusion.
-    summary=update_tracker(TRACKER_FILE,jobs,min_score=0,related_roles_enabled=(profile.get('related_roles') or {}).get('enabled') is True)
+    summary=update_tracker(TRACKER_FILE,jobs,related_roles_enabled=(profile.get('related_roles') or {}).get('enabled') is True)
     generate_html();append_to_page(reports,ROOT/'docs/index.html')
     logger.info('Run counts: %s | Tracker: %s',counts,summary)
 if __name__=='__main__':run()
@@ -1147,9 +1158,9 @@ import csv
 import re
 from pathlib import Path
 from src.extraction import usable_title, is_vacancy_url
-from src.matching import title_decision, location_decision, date_decision, score_jobs, excluded_seniority, background_decision
+from src.matching import title_decision, location_decision, date_decision, excluded_seniority, background_decision
 
-FIELDS = ['company', 'title', 'location', 'url', 'relevance_score', 'review_reason', 'location_status']
+FIELDS = ['company', 'title', 'location', 'url', 'review_reason', 'location_status']
 
 def review_hint(job, profile):
     cfg = profile.get('review_candidates') or {}
@@ -1171,7 +1182,7 @@ def review_candidate(job, profile, company):
     if loc['status'] in ('outside', 'excluded'):
         return None
     return dict(company=company['name'], title=job['title'], location=job.get('location', ''),
-                url=job['url'], relevance_score='', location_status=loc['status'],
+                url=job['url'], location_status=loc['status'],
                 review_reason='Possible CV-related responsibilities; manual review, no score threshold')
 def save_review(rows, path):
     path = Path(path)
@@ -1272,13 +1283,15 @@ from src.extraction import walk, plain, location, usable_title, is_vacancy_url, 
 logger=logging.getLogger('job_scraper.ats')
 
 
+from src.extraction import description_text
+
 def jsonld_records(data,url):
     jobs=[]
     for item in walk(data):
         target=resolve_job_url(url,item.get('url') or '')
         if not usable_title(item.get('title','')) or not is_vacancy_url(target):continue
         ident=item.get('identifier') or {}
-        jobs.append(dict(title=plain(item['title']),location=location(item.get('jobLocation')),url=target,description=plain(item.get('description')),posted_date=item.get('datePosted') or '',_date_raw=item.get('datePosted') or '',_date_field='datePosted',_date_kind='publication',_date_source=url,_extraction='jsonld_feed',_job_id=str(ident.get('value','')) if isinstance(ident,dict) else str(ident)))
+        jobs.append(dict(title=plain(item['title']),location=location(item.get('jobLocation')),url=target,description=description_text(item.get('description')),posted_date=item.get('datePosted') or '',_date_raw=item.get('datePosted') or '',_date_field='datePosted',_date_kind='publication',_date_source=url,_extraction='jsonld_feed',_job_id=str(ident.get('value','')) if isinstance(ident,dict) else str(ident)))
     return dedupe(jobs)
 
 
@@ -1348,7 +1361,7 @@ def scrape_amazon(name,url,get,max_pages=100,seconds=150):
             seen.add(ident);added+=1
             loc=item.get('location') or ', '.join(str(item[k]) for k in ('city','state','country') if item.get(k))
             raw=item.get('posted_date') or ''
-            jobs.append(dict(title=plain(item.get('title')),location=loc if isinstance(loc,str) else '',url=target,description=plain(item.get('description')),posted_date=raw,_date_raw=raw,_date_field='posted_date',_date_kind='publication',_date_source=endpoint,_job_id=ident,_extraction='amazon_public_search'))
+            jobs.append(dict(title=plain(item.get('title')),location=loc if isinstance(loc,str) else '',url=target,description=description_text(item.get('description')),posted_date=raw,_date_raw=raw,_date_field='posted_date',_date_kind='publication',_date_source=endpoint,_job_id=ident,_extraction='amazon_public_search'))
         if not added:reason='repeated_or_unreadable_page';break
         checkpoint(jobs)
         offset+=len(page)
@@ -1567,7 +1580,7 @@ def json_records(data,url,collection=False,depth=0):
                 date_field=next((k for k in ('datePosted','publishedAt','postedDate','postingDate') if isinstance(data.get(k),str)), '')
                 date=data.get(date_field,'')
                 out.append(dict(title=clean_label(title),location='; '.join(dict.fromkeys(filter(None,locations))),url=target,
-                                description=plain(data.get('description') or data.get('jobDescription') or ''),posted_date=date,_date_raw=date,_date_field=date_field or 'none',_date_kind='publication',_date_source=url,_extraction='public_embedded_jobs'))
+                                description=description_text(data.get('description') or data.get('jobDescription') or ''),posted_date=date,_date_raw=date,_date_field=date_field or 'none',_date_kind='publication',_date_source=url,_extraction='public_embedded_jobs'))
         for key,value in data.items():
             if isinstance(value,(dict,list)):
                 out.extend(json_records(value,url,str(key).lower() in ('jobs','positions','jobpostings','joblist','joboffers'),depth+1))
@@ -2400,7 +2413,7 @@ def scrape_greenhouse(company_name: str, board_token: str = "", eu=False) -> lis
         if not isinstance(job, dict) or not job.get('absolute_url') or job.get('internal_job_id', True) is None:
             continue
         desc_html = job.get("content", "") or ""
-        desc_text = plain(html_lib.unescape(desc_html))
+        desc_text = description_text(html_lib.unescape(desc_html))
         posted = ""
         raw_date = job.get("first_published") or ""
         if raw_date:
@@ -2461,7 +2474,7 @@ def scrape_recruitee(company_name: str, board_token: str = '') -> list[dict[str,
         if not usable_title(title) or not target:continue
         target=urljoin(url,target)
         date=item.get('published_at') or ''
-        jobs.append(dict(title=title,location=_public_location(item),url=target,description=plain(item.get('description')),posted_date=date,_date_raw=date,_date_field='published_at',_date_kind='publication',_date_source=url,_job_id=str(item.get('id') or ''),_extraction='recruitee_public_api'))
+        jobs.append(dict(title=title,location=_public_location(item),url=target,description=description_text(item.get('description')),posted_date=date,_date_raw=date,_date_field='published_at',_date_kind='publication',_date_source=url,_job_id=str(item.get('id') or ''),_extraction='recruitee_public_api'))
     jobs=dedupe(jobs)
     stats=dict(reader='recruitee_public_api',pages=1,raw_candidates=len(offers),advertised_total=len(offers),unique_candidates=len(jobs),completion='single_feed_complete')
     checkpoint(jobs)
@@ -2495,7 +2508,7 @@ def scrape_workable(company_name: str, board_token: str = '') -> list[dict[str, 
             target=item.get('url') or (f'https://apply.workable.com/{token}/j/{shortcode}/' if shortcode else '')
             if not usable_title(title) or not target:continue
             date=item.get('published') or item.get('published_on') or ''
-            job=dict(title=title,location=_public_location(item),url=urljoin(url,target),description=plain(item.get('description')),posted_date=date,_date_raw=date,_date_field='published',_date_kind='publication',_date_source=url,_job_id=str(shortcode or target),_extraction='workable_public_api')
+            job=dict(title=title,location=_public_location(item),url=urljoin(url,target),description=description_text(item.get('description')),posted_date=date,_date_raw=date,_date_field='published',_date_kind='publication',_date_source=url,_job_id=str(shortcode or target),_extraction='workable_public_api')
             if shortcode:job['_detail_api_url']=f'https://apply.workable.com/api/v2/accounts/{token}/jobs/{shortcode}'
             jobs.append(job)
         jobs=dedupe(jobs);checkpoint(jobs)
@@ -2535,7 +2548,16 @@ def scrape_lever(company_name: str, board_token: str = "") -> list[dict[str, Any
         location = categories.get('location') or ''
         if is_octopus_de and isinstance(locations, list):
             location = '; '.join(dict.fromkeys(x for x in [location, *locations] if isinstance(x, str) and x.strip()))
-        desc = job.get("descriptionPlain") or job.get("description", "") or ""
+        intro = description_text(job.get('descriptionBodyPlain') or job.get('descriptionBody') or job.get('descriptionPlain') or job.get('description'))
+        parts = [intro] if intro else []
+        for section in job.get('lists') or []:
+            if not isinstance(section, dict):continue
+            body = description_text(section.get('content'))
+            if body and ' '.join(body.replace('\u2022','').split()) not in ' '.join(intro.split()):
+                parts.append('\n'.join(filter(None, (plain(section.get('text')), body))))
+        end = description_text(job.get('additionalPlain') or job.get('additional'))
+        if end and end not in intro:parts.append(end)
+        desc = '\n\n'.join(parts)
         posted = ""
         created_ms = job.get("createdAt")
         if created_ms:
@@ -2655,10 +2677,11 @@ def _parse_personio_xml(resp, token: str, domain: str) -> list[dict[str, Any]]:
         for desc_block in position.find_all("jobDescription"):
             value = desc_block.find("value")
             if value and value.text:
-                text_only = BeautifulSoup(value.text, "html.parser").get_text(" ", strip=True)
+                text_only = description_text(value.text)
+                heading = desc_block.find('name')
                 if text_only:
-                    description_parts.append(text_only)
-        description = " ".join(description_parts)
+                    description_parts.append('\n'.join(filter(None, (heading.get_text(strip=True) if heading else '', text_only))))
+        description = '\n\n'.join(description_parts)
 
         jobs.append(
             {
@@ -3358,7 +3381,7 @@ def _job_page_evidence(soup, source):
                  '.job-details-description, .jobad-description, .posting-description, '
                  '[data-testid="job-description"], [data-ph-at-id="job-description"], '
                  '[data-testid="job-description-content"], #job-description')
-    descriptions = [plain(unescape(node.get('content') or node.decode_contents())) for node in soup.select(selectors)
+    descriptions = [description_text(unescape(node.get('content') or node.decode_contents())) for node in soup.select(selectors)
                     if not node.find_parent(['nav','aside','footer','header'])]
     label = r'(?:date posted|posting date|published(?: on)?|posted(?: on)?|veröffentlicht(?: am)?|veröffentlichungsdatum|startdatum der ausschreibung|ausschreibungsbeginn)'
     route=urlparse(source)
@@ -3368,7 +3391,7 @@ def _job_page_evidence(soup, source):
     if gh_job:
         for node in soup.select('#content, .job__description, [data-testid="job-description"]'):
             if node.find_parent(['nav','aside','footer','header','form']) or node.find(['form','input']):continue
-            descriptions.append(node.get_text(' ',strip=True))
+            descriptions.append(description_text(node.decode_contents()))
     description = max((value for value in descriptions if usable_description(value)), key=len, default='')
     if not description:
         # A visible, explicitly labelled role section may exist without schema markup.
@@ -3434,7 +3457,7 @@ def fetch_job_details(url):
         locations=[info.get('location','')]
         for loc in info.get('additionalLocations') or []:
             locations.append(loc.get('location','') if isinstance(loc,dict) else loc)
-        desc=plain(info.get('jobDescription'))
+        desc=description_text(info.get('jobDescription'))
         details=dict(title=plain(info.get('title')),description=desc,location='; '.join(dict.fromkeys(x for x in locations if isinstance(x,str) and x)),_location_source='workday_detail_locations')
         date=info.get('postedOn')
         if date:
@@ -3444,7 +3467,7 @@ def fetch_job_details(url):
         try:data=resp.json()
         except (ValueError,TypeError):return {},''
         if not isinstance(data,dict):return {},''
-        description=plain(data.get('full_description') or data.get('description'))
+        description=description_text(data.get('full_description')) or '\n\n'.join(dict.fromkeys(filter(None, (description_text(data.get(k)) for k in ('description','requirements','benefits')))))
         details=dict(title=plain(data.get('title')),description=description,location=_public_location(data))
         date=data.get('published') or data.get('published_on')
         if date:
@@ -3456,7 +3479,7 @@ def fetch_job_details(url):
         try:data=resp.json()
         except (ValueError,TypeError):return {},''
         if not isinstance(data,dict) or str(data.get('id'))!=gh_api[1]:return {},''
-        desc=plain(html_lib.unescape(data.get('content') or ''))
+        desc=description_text(html_lib.unescape(data.get('content') or ''))
         loc=data.get('location')
         details=dict(title=plain(data.get('title')),description=desc,
                      location=loc.get('name','') if isinstance(loc,dict) else '')
@@ -3468,7 +3491,7 @@ def fetch_job_details(url):
     if urlparse(url).hostname == 'api.smartrecruiters.com':
         data = resp.json()
         sections = (data.get('jobAd') or {}).get('sections') or {}
-        desc = ' '.join(plain(section.get('text','')) for section in sections.values() if isinstance(section,dict))
+        desc = '\n\n'.join('\n'.join(filter(None, (plain(section.get('title')), description_text(section.get('text'))))) for section in sections.values() if isinstance(section,dict) and section.get('text'))
         loc = data.get('location') or {}
         return {'description': desc, 'location': ', '.join(str(loc[k]) for k in ('city','country') if loc.get(k)), 'posted_date': normalize_fresh_posted(data.get('releasedDate','')),'_date_raw':data.get('releasedDate',''),'_date_field':'releasedDate','_date_kind':'publication','_date_source':url}, desc
     final_url = resp.url or url
@@ -3495,7 +3518,7 @@ def fetch_job_details(url):
         return {}, ''
     from src.matching import publication_date, usable_description
     evidence = _job_page_evidence(soup,final_url)
-    if not usable_description(details.get('description')) and evidence.get('description'):
+    if evidence.get('description') and len(evidence['description']) > len(details.get('description') or ''):
         details['description']=evidence['description']
     if not publication_date(details) and evidence.get('posted_date'):
         details.update({k:v for k,v in evidence.items() if k != 'description'})
@@ -3577,7 +3600,8 @@ from src.matching import sort_key
 from src.matching import filter_recent_jobs, prune_old_rows, publication_date, parse_posted, today_local
 from src.extraction import canonical_job_url
 from openpyxl import Workbook, load_workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Font, PatternFill, Alignment
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.worksheet import Worksheet
 
@@ -3590,16 +3614,13 @@ COLUMNS = [
     "URL",
     "Match Type",
     "Match Reason",
-    "Relevance Score (1-10)",
-    "Relevance Evidence",
-    "Requirements to Check",
 ]
-COLUMN_WIDTHS = [14, 22, 21, 40, 30, 60, 18, 65, 20, 85, 55]
+COLUMN_WIDTHS = [14, 22, 21, 40, 30, 60, 18, 65]
 
 
-HEADER_ALIASES = {
-    "Relevance Score": "Relevance Score (1-10)",
-}
+DESCRIPTION_SHEET = "Job descriptions"
+DESCRIPTION_HEADERS = ["Company", "URL", "Part", "Captured job description"]
+DESCRIPTION_CHUNK = 15000
 
 HEADER_FILL = PatternFill(start_color="1F2937", end_color="1F2937", fill_type="solid")
 HEADER_FONT = Font(color="FFFFFF", bold=True)
@@ -3632,7 +3653,6 @@ def _migrate_sheet(wb: Workbook, sheet_name: str, columns: list[str], widths: li
     if existing_headers == columns:
         return  # already current
 
-    mapped_headers = [HEADER_ALIASES.get(h, h) for h in existing_headers]
     location_confirmed_idx = None
     if "Location Confirmed" in existing_headers:
         location_confirmed_idx = existing_headers.index("Location Confirmed")
@@ -3644,7 +3664,7 @@ def _migrate_sheet(wb: Workbook, sheet_name: str, columns: list[str], widths: li
             if confirmed_val != "Yes":
                 continue  # drop rows that weren't a confirmed-location match
         row_dict = {}
-        for col_idx, header in enumerate(mapped_headers, start=1):
+        for col_idx, header in enumerate(existing_headers, start=1):
             if header in columns:
                 row_dict[header] = ws.cell(row=row_idx, column=col_idx).value
         if row_dict:
@@ -3687,19 +3707,49 @@ def load_or_create(path: Path) -> Workbook:
     return wb
 
 
-def _existing_urls(ws: Worksheet, columns: list[str]) -> set[str]:
-    url_col = columns.index("URL") + 1
-    return {
-        ws.cell(row=row, column=url_col).value
-        for row in range(2, ws.max_row + 1)
-        if ws.cell(row=row, column=url_col).value
-    }
+def job_identity(company, url):
+    return str(company or '').strip().casefold(), canonical_job_url(url)
 
 
-def _prune_below_score(ws, columns, min_score):
-    """Compatibility shim: numeric relevance never removes jobs."""
-    return 0
-def _sort_by_relevance(
+def read_descriptions(wb):
+    if DESCRIPTION_SHEET not in wb.sheetnames:
+        return {}
+    grouped = {}
+    for company, url, part, value in wb[DESCRIPTION_SHEET].iter_rows(min_row=2, max_col=4, values_only=True):
+        if url and type(part) is int and isinstance(value, str):
+            grouped.setdefault(job_identity(company, url), {})[part] = value
+    return {key: ''.join(p[i] for i in sorted(p)) for key, p in grouped.items()}
+
+
+def _save_descriptions(wb, descriptions, columns):
+    if DESCRIPTION_SHEET in wb.sheetnames:
+        wb.remove(wb[DESCRIPTION_SHEET])
+    ws = wb.create_sheet(DESCRIPTION_SHEET)
+    ws.append(DESCRIPTION_HEADERS)
+    _style_header(ws, DESCRIPTION_HEADERS, [24, 40, 10, 40])
+    ci, ui = columns.index('Company'), columns.index('URL')
+    written = set()
+    for values in wb['Jobs'].iter_rows(min_row=2, max_col=len(columns), values_only=True):
+        company, url = values[ci], values[ui]
+        if not url:
+            continue
+        key = job_identity(company, url)
+        body = descriptions.get(key, '')
+        if not body or key in written:
+            continue
+        written.add(key)
+        # Chunk below the Excel cell limit, including for non-BMP characters.
+        for start in range(0, len(body), DESCRIPTION_CHUNK):
+            row = ws.max_row + 1
+            for col, value in enumerate((company, url, start // DESCRIPTION_CHUNK + 1, body[start:start+DESCRIPTION_CHUNK]), 1):
+                cell = ws.cell(row, col, value)
+                if isinstance(value, str):
+                    cell.data_type = 's'
+            ws.cell(row, 4).alignment = Alignment(wrap_text=True, vertical='top')
+            ws.row_dimensions[row].height = 36
+
+
+def _sort_jobs(
     ws: Worksheet, columns: list[str], fill: PatternFill, newly_added_urls: set[str]
 ) -> None:
     url_col = columns.index("URL")
@@ -3709,7 +3759,12 @@ def _sort_by_relevance(
         values = [ws.cell(row=row, column=c).value for c in range(1, len(columns) + 1)]
         rows.append(values)
 
-    rows.sort(key=lambda v: (-(v[columns.index('Relevance Score (1-10)')] if isinstance(v[columns.index('Relevance Score (1-10)')], (int,float)) else 0), sort_key(v[columns.index('Location')], 0), str(v[columns.index('Company')] or '').casefold(), str(v[columns.index('Job Title')] or '').casefold()))
+    def order(values):
+        date = parse_posted(values[columns.index('Job Posted')])
+        return (values[url_col] not in newly_added_urls, -date.toordinal() if date else 0,
+                sort_key(values[columns.index('Location')], 0), str(values[columns.index('Company')] or '').casefold(),
+                str(values[columns.index('Job Title')] or '').casefold())
+    rows.sort(key=order)
 
     for row in range(2, ws.max_row + 1):
         for col in range(1, len(columns) + 1):
@@ -3719,7 +3774,9 @@ def _sort_by_relevance(
     for i, values in enumerate(rows):
         row_idx = i + 2
         for col_idx, value in enumerate(values, start=1):
-            ws.cell(row=row_idx, column=col_idx).value = value
+            cell = ws.cell(row=row_idx, column=col_idx)
+            cell.value = value
+            if isinstance(value, str):cell.data_type = "s"
         if values[url_col] in newly_added_urls:
             for col_idx in range(1, len(columns) + 1):
                 ws.cell(row=row_idx, column=col_idx).fill = fill
@@ -3732,23 +3789,27 @@ def _update_sheet(
     fill: PatternFill,
     new_jobs: list[dict[str, Any]],
     row_builder: Callable[[dict[str, Any], str], list],
-    min_score: int = 0,
 ) -> dict[str, int]:
     ws = wb[sheet_name]
     new_jobs = [j for j in filter_recent_jobs(new_jobs) if allowed_job(j) and not excluded_seniority(j.get('title'))]
     age_pruned = prune_old_rows(ws, columns)
     lookup = {name: columns.index(name) + 1 for name in columns}
-    def key(company, url):
-        return str(company or '').strip().casefold(), canonical_job_url(url)
-    existing = {key(ws.cell(row, lookup['Company']).value, ws.cell(row, lookup['URL']).value):row
+    descriptions = read_descriptions(wb)
+    existing = {job_identity(ws.cell(row, lookup['Company']).value, ws.cell(row, lookup['URL']).value):row
                 for row in range(2, ws.max_row + 1) if ws.cell(row, lookup['URL']).value}
-    added = already_tracked = dates_backfilled = scores_backfilled = 0
+    added = already_tracked = dates_backfilled = descriptions_updated = 0
     newly_added_urls = set()
     for job in new_jobs:
         url = job.get('url', '')
         if not url:
             continue
-        identity = key(job.get('company'), url)
+        identity = job_identity(job.get('company'), url)
+        body = ILLEGAL_CHARACTERS_RE.sub('', str(job.get('description') or '')).replace('\r\n','\n').replace('\r','\n').strip()
+        previous = descriptions.get(identity, '')
+        # A failed or thinner scrape must not erase richer text from an earlier run.
+        if body and body != previous and len(body) >= len(previous):
+            descriptions[identity] = body
+            descriptions_updated += 1
         if identity in existing:
             already_tracked += 1
             row = existing[identity]
@@ -3761,24 +3822,15 @@ def _update_sheet(
             for field, column in (('match_type','Match Type'),('match_reason','Match Reason')):
                 if job.get(field):
                     ws.cell(row, lookup[column]).value = job[field]
-            score_cell = ws.cell(row, lookup['Relevance Score (1-10)'])
-            current = job.get('relevance_score')
-            if type(current) is int and 1 <= current <= 10:
-                scores_backfilled += int(not isinstance(score_cell.value, (int,float)) or not 1 <= score_cell.value <= 10)
-                score_cell.value = current
-                ws.cell(row, lookup['Relevance Evidence']).value = job.get('relevance_evidence') or ''
-                ws.cell(row, lookup['Requirements to Check']).value = job.get('relevance_notes') or ''
-            elif score_cell.value is None:
-                ws.cell(row, lookup['Relevance Evidence']).value = job.get('relevance_evidence') or ''
-                ws.cell(row, lookup['Requirements to Check']).value = job.get('relevance_notes') or ''
             continue
         ws.append(row_builder(job, url))
         existing[identity] = ws.max_row
         newly_added_urls.add(url)
         added += 1
-    pruned = age_pruned + _prune_below_score(ws, columns, min_score)
-    _sort_by_relevance(ws, columns, fill, newly_added_urls)
-    return {"added": added, "already_tracked": already_tracked, "pruned": pruned, "dates_backfilled": dates_backfilled, "scores_backfilled": scores_backfilled, "total_rows": ws.max_row - 1}
+    pruned = age_pruned
+    _sort_jobs(ws, columns, fill, newly_added_urls)
+    _save_descriptions(wb, descriptions, columns)
+    return {"added": added, "already_tracked": already_tracked, "pruned": pruned, "dates_backfilled": dates_backfilled, "descriptions_updated": descriptions_updated, "total_rows": ws.max_row - 1}
 
 
 def _build_jobs_row(job: dict[str, Any], url: str) -> list:
@@ -3791,9 +3843,6 @@ def _build_jobs_row(job: dict[str, Any], url: str) -> list:
         url,
         job.get("match_type", ""),
         job.get("match_reason", ""),
-        job.get("relevance_score"),
-        job.get("relevance_evidence", ""),
-        job.get("relevance_notes", ""),
     ]
 
 
@@ -3805,11 +3854,7 @@ def update_tracker(path: Path, new_jobs: list[dict[str, Any]], min_score: int = 
         for row in range(ws.max_row, 1, -1):
             if ws.cell(row, match_col).value == "Related role":ws.delete_rows(row)
         new_jobs = [j for j in new_jobs if j.get("match_type") != "Related role"]
-    # No numeric relevance gates, including for saved related-role rows.
-    related_pruned = 0
-    summary = _update_sheet(wb, "Jobs", COLUMNS, NEW_ROW_FILL, new_jobs, _build_jobs_row, min_score=min_score)
-    summary["pruned"] += related_pruned
-    summary["related_score_pruned"] = related_pruned
+    summary = _update_sheet(wb, "Jobs", COLUMNS, NEW_ROW_FILL, new_jobs, _build_jobs_row)
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.stem + ".pending.xlsx")
     try:
@@ -4025,191 +4070,162 @@ if __name__ == "__main__":
 '''
 
 # Module: src/website.py
-_SOURCES['website'] = r'''"""Consolidated website implementation. See INSTALL.txt for migration details."""
-from __future__ import annotations
-
-# ========================================================================
-# generate_html: consolidated implementation
-# ========================================================================
-
-
-
+_SOURCES['website'] = r'''"""Static, readable job board. Javascript adds search and export, not job content."""
 import datetime as dt
+from html import escape
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
-from urllib.parse import urlparse
-from src.matching import area_priority, sort_key
 from openpyxl import load_workbook
-from openpyxl.worksheet.worksheet import Worksheet
-
-from src.matching import allowed_job
-from src.matching import excluded_seniority
-from src.tracker import COLUMNS, NEW_ROW_FILL
+from src.matching import allowed_job, excluded_seniority, parse_posted, area_priority
+from src.tracker import read_descriptions, job_identity, NEW_ROW_FILL
 
 ROOT = Path(__file__).resolve().parent.parent
-TRACKER_FILE = ROOT / "data" / "job_tracker.xlsx"
-OUTPUT_FILE = ROOT / "docs" / "index.html"
-CV_PROFILE_FILE = ROOT / "config" / "cv_profile.yaml"
+TRACKER_FILE = ROOT / 'data' / 'job_tracker.xlsx'
+OUTPUT_FILE = ROOT / 'docs' / 'index.html'
+CV_PROFILE_FILE = ROOT / 'config' / 'cv_profile.yaml'
 
 
-def _rgb_matches(cell, fill) -> bool:
-    cell_rgb = getattr(cell.fill.start_color, "rgb", None)
-    fill_rgb = getattr(fill.start_color, "rgb", None)
-    if not isinstance(cell_rgb, str) or not isinstance(fill_rgb, str):
-        return False
-    return cell_rgb[-6:] == fill_rgb[-6:]  # compare ignoring alpha prefix
-
-
-def _escape(value) -> str:
-    if value is None:
-        return ""
-    text = str(value)
-    return (
-        text.replace("&", "&amp;")
-        .replace("<", "&lt;")
-        .replace(">", "&gt;")
-        .replace('"', "&quot;")
-        .replace("'", "&#x27;")
-    )
-
-
-def _render_table(
-    ws: Worksheet | None, columns: list[str], new_row_fill, empty_message: str, row_class: str,
-) -> tuple[str, int]:
-    if ws is None or ws.max_row < 2:
-        return f"<tr><td colspan='{len([c for c in columns if c != 'URL']) + 1}'>{_escape(empty_message)}</td></tr>", 0
-
-    url_col = columns.index("URL") + 1
-    title_col = columns.index("Job Title")
-
-    rows_html_parts = []
-    ordered_rows = sorted(range(2, ws.max_row + 1), key=lambda row: sort_key(ws.cell(row, columns.index('Location') + 1).value, 0))
-    for row in ordered_rows:
-        values = [ws.cell(row=row, column=c).value for c in range(1, len(columns) + 1)]
-        if all(v is None for v in values):
-            continue  # skip fully-empty rows
-        record = dict(zip(columns, values))
-        if excluded_seniority(record.get('Job Title')) or not allowed_job({'city':record.get('City'), 'company':record.get('Company'), 'url':record.get('URL'), 'location':record.get('Location')}):
+def _records(wb):
+    if 'Jobs' not in wb.sheetnames:
+        return []
+    descriptions = read_descriptions(wb)
+    profile = (yaml.safe_load(CV_PROFILE_FILE.read_text(encoding='utf-8')) or {}) if CV_PROFILE_FILE.exists() else {}
+    related_enabled = (profile.get('related_roles') or {}).get('enabled') is True
+    rows = iter(wb['Jobs'].iter_rows())
+    headers = [c.value for c in next(rows, [])]
+    result = []
+    for cells in rows:
+        record = dict(zip(headers, (c.value for c in cells)))
+        company, url = record.get('Company'), record.get('URL')
+        loc, title = record.get('Location'), record.get('Job Title')
+        if not title or excluded_seniority(title) or not allowed_job(dict(city=record.get('City'),company=company,url=url,location=loc)):
             continue
-        is_highlighted = _rgb_matches(ws.cell(row=row, column=1), new_row_fill)
-        url = str(values[url_col - 1] or "#")
-        if urlparse(url).scheme not in ("http", "https"):
-            url = "#"
-
-        rank, area = area_priority(record.get('Location'))
-        cells = [f"<td>{_escape('Preferred: ' + area if rank == 0 else area)}</td>"]
-        for i, val in enumerate(values):
-            if i == title_col and url and url != "#":
-                cells.append(f"<td><a href='{_escape(url)}' target='_blank' rel='noopener'>{_escape(val)}</a></td>")
-            elif i == url_col - 1:
-                continue  # URL folded into the Job Title link, not shown as its own column
-            else:
-                cells.append(f"<td>{_escape(val)}</td>")
-        cls = f" class='{row_class}'" if is_highlighted else ""
-        rows_html_parts.append(f"<tr{cls}>{''.join(cells)}</tr>")
-
-    rows_html = "\n".join(rows_html_parts) if rows_html_parts else f"<tr><td colspan='{len([c for c in columns if c != 'URL']) + 1}'>{_escape(empty_message)}</td></tr>"
-    return rows_html, len(rows_html_parts)
+        if record.get('Match Type') == 'Related role' and not related_enabled:
+            continue
+        try:
+            parsed = urlsplit(str(url or ''))
+            if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
+                continue
+        except ValueError:
+            continue
+        date = parse_posted(record.get('Job Posted'))
+        result.append(dict(company=company or 'Employer unspecified', url=url, title=title, location=loc,
+                           date=date.isoformat() if date else '', rank=area_priority(loc)[0],
+                           new=getattr(getattr(cells[0].fill, 'start_color', None), 'rgb', None) == NEW_ROW_FILL.start_color.rgb,
+                           description=descriptions.get(job_identity(company, url), '')))
+    return sorted(result, key=lambda r: (not r['new'], -dt.date.fromisoformat(r['date']).toordinal() if r['date'] else 0,
+                                         r['rank'], str(r['company']).casefold(), str(r['title']).casefold()))
 
 
-def _section_html(title: str, columns: list[str], rows_html: str, total: int, legend_color: str, legend_label: str) -> str:
-    display_columns = [c for c in columns if c != "URL"]
-    header_html = "<th>Area priority</th>" + "".join(f"<th>{_escape(c)}</th>" for c in display_columns)
-    return f"""
-<h2>{_escape(title)}</h2>
-<div class="meta">
-  {total} tracked postings &middot;
-  <span class="legend" style="background:{legend_color};"></span>{_escape(legend_label)}
-</div>
-<div class="scroll-wrap">
-<table>
-<thead><tr>{header_html}</tr></thead>
-<tbody>
-{rows_html}
-</tbody>
-</table>
-</div>
+def _card(job):
+    e = lambda text: escape(str(text or ''), quote=True)
+    badge = '<span class="badge">New to tracker</span>' if job['new'] else ''
+    date = '<time datetime="{0}">{0}</time>'.format(e(job['date'])) if job['date'] else 'Unknown'
+    desc = ('<div class="description-text" tabindex="0" aria-label="Captured job description">' + e(job['description']) + '</div>'
+            if job['description'] else '<p class="muted">Description not captured. Check the original posting.</p>')
+    return f"""<article class="job" data-new="{int(job['new'])}">
+      <div class="role">{badge}<h2>{e(job['title'])}</h2><p class="company">{e(job['company'])}</p>
+        <p class="location">{e(job['location'])}</p><p class="posted">Posted: {date}</p>
+        <a class="original" href="{e(job['url'])}" target="_blank" rel="noopener noreferrer">Open original posting &nearr;</a></div>
+      <section class="description" aria-label="Job description"><h3>Job description</h3>{desc}</section></article>"""
+
+
+STYLE = """
+:root{color-scheme:light dark;--bg:#f4f6fa;--surface:#fff;--ink:#172a38;--muted:#4b606f;--line:#cbd7df;--accent:#075e54;--soft:#eaf7f1}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}main,.header-inner{max-width:1320px;margin:auto;padding:0 24px}header{background:var(--surface);border-bottom:1px solid var(--line)}.header-inner{min-height:60px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{font-weight:750}h1{font-size:clamp(26px,4vw,36px);margin:24px 0 2px;letter-spacing:-.03em}.intro,.muted,.location,.posted{color:var(--muted)}.intro{margin:0 0 18px;font-size:13px}.toolbar{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;gap:12px;align-items:end;flex-wrap:wrap}.search{display:grid;gap:4px;flex:1 1 270px;min-width:0;font-size:13px;font-weight:650}input[type=search],button{font:inherit;border:1px solid var(--line);border-radius:7px;min-height:40px;padding:7px 11px;background:var(--surface);color:var(--ink)}input[type=search]{width:100%}button{cursor:pointer}button:disabled{opacity:.6;cursor:default}.check{display:flex;align-items:center;gap:6px;min-height:40px}.export{background:var(--accent);color:var(--surface);border-color:transparent;font-weight:650}a{color:var(--accent)}a:focus-visible,button:focus-visible,input:focus-visible,[tabindex]:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.results{margin:14px 0 10px;color:var(--muted);font-size:13px}.jobs{display:grid;gap:10px}.job{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:22px;border:1px solid var(--line);border-radius:12px;padding:15px 18px;background:var(--surface);overflow-wrap:anywhere}.role h2{font-size:18px;line-height:1.28;margin:0 0 5px}.role p{margin:3px 0;font-size:13px}.company{font-weight:650}.original{display:inline-block;margin-top:8px;font-size:13px;font-weight:650}.badge{display:inline-block;margin:0 0 6px;padding:1px 7px;border-radius:4px;color:var(--accent);background:var(--soft);font-size:11px;font-weight:700}.description{border-left:1px solid var(--line);padding-left:18px;min-width:0}.description h3{margin:0 0 6px;font-size:12px}.description p,.description-text{font-size:13px;margin:0}.description-text{white-space:pre-wrap;max-height:12rem;overflow:auto;scrollbar-gutter:stable;padding-right:6px}.description-text.expanded{max-height:none;overflow:visible}.description button{margin-top:7px;min-height:29px;font-size:12px;padding:3px 8px}.health-panel{max-width:1272px;margin:22px auto;padding:12px 18px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}summary{cursor:pointer}.health-panel summary span{font-size:12px;color:var(--muted)}.scroll-wrap{overflow:auto;max-height:450px}table{border-collapse:collapse;font-size:12px}th,td{text-align:left;vertical-align:top;padding:6px 9px;border-bottom:1px solid var(--line)}td:last-child{min-width:270px;overflow-wrap:anywhere}.footnote{font-size:12px;color:var(--muted);margin:20px 0}
+@media(max-width:700px){main,.header-inner{padding:0 13px}.toolbar{align-items:center}.job{grid-template-columns:1fr;gap:12px;padding:12px}.description{border-left:0;border-top:1px solid var(--line);padding:10px 0 0}.health-panel{margin:20px 13px}}@media(prefers-color-scheme:dark){:root{--bg:#10202a;--surface:#182c38;--ink:#eef5f8;--muted:#bed0da;--line:#46616f;--accent:#94ead0;--soft:#243e43}}
+"""
+SCRIPT = """
+(() => {
+  const board = document.querySelector('#tracker');
+  const cards = [...board.querySelectorAll('.job')];
+  const query = board.querySelector('#query');
+  const news = board.querySelector('#new-only');
+  const reset = board.querySelector('#reset');
+  const download = board.querySelector('#download');
+  const count = board.querySelector('#result-count');
+  const empty = board.querySelector('#empty-results');
+  const norm = s => s.normalize('NFKD').replace(/\\p{M}/gu,'').toLowerCase();
+  const text = (card, selector) => card.querySelector(selector)?.textContent.trim() || '';
+  const index = cards.map(card => ({card, value:norm(['h2','.company','.location','.description-text'].map(s=>text(card,s)).join(' '))}));
+  function update() {
+    const terms = norm(query.value.trim()).split(/\\s+/).filter(Boolean);
+    let visible = 0;
+    for (const {card,value} of index) {
+      card.hidden = (news.checked && card.dataset.new !== '1') || !terms.every(term => value.includes(term));
+      if (!card.hidden) visible++;
+    }
+    count.textContent = `${visible} of ${cards.length} jobs shown`;
+    empty.hidden = visible !== 0;
+    download.disabled = visible === 0;
+  }
+  query.addEventListener('input',update);
+  news.addEventListener('change',update);
+  reset.addEventListener('click',()=>{query.value='';news.checked=false;update();query.focus();});
+  for (const [i,card] of cards.entries()) {
+    const body = card.querySelector('.description-text');
+    if (!body) continue;
+    body.id = `description-${i+1}`;
+    const button = document.createElement('button');
+    button.type = 'button'; button.textContent = 'Expand description';
+    button.setAttribute('aria-controls', body.id);
+    button.setAttribute('aria-expanded','false');
+    button.addEventListener('click',()=>{
+      const open = body.classList.toggle('expanded');
+      button.textContent = open ? 'Collapse description' : 'Expand description';
+      button.setAttribute('aria-expanded',String(open));
+    });
+    body.after(button);
+  }
+  download.addEventListener('click',()=>{
+    const jobs=cards.filter(card=>!card.hidden).map(card=>({
+      title:text(card,'h2'), company:text(card,'.company'), location:text(card,'.location'),
+      posted_date:card.querySelector('time')?.dateTime || null, url:card.querySelector('.original').href,
+      new_to_tracker:card.dataset.new==='1', description:text(card,'.description-text') || null
+    }));
+    const blob=new Blob([JSON.stringify(jobs,null,2)+'\\n'],{type:'application/json;charset=utf-8'});
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a'); link.href=url; link.download='munich-jobs-for-ai.json';
+    board.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
+  board.querySelector('.toolbar').hidden=false;
+  update();
+})();
 """
 
 
+def generate(tracker_path=TRACKER_FILE, output_path=OUTPUT_FILE):
+    tracker_path, output_path = Path(tracker_path), Path(output_path)
+    records = []
+    if tracker_path.exists():
+        wb = load_workbook(tracker_path, read_only=True, data_only=True)
+        try:
+            records = _records(wb)
+        finally:
+            wb.close()
+    stamp = dt.datetime.now(dt.timezone.utc).strftime('%d %b %Y, %H:%M UTC')
+    cards = ''.join(_card(r) for r in records)
+    captured = sum(bool(r['description']) for r in records)
+    new = sum(r['new'] for r in records)
+    page = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1"><title>Munich Job Tracker</title><style>{STYLE}</style></head>
+    <body><header><div class="header-inner"><span class="brand">Job Tracker</span><a href="#scraper-health" id="health-link" hidden>Source health</a></div></header>
+    <main id="tracker"><h1>Munich-area jobs</h1><p class="intro">{len(records)} tracked &middot; {new} new to the tracker &middot; {captured} with captured text<br>Page generated: {stamp}</p>
+    <div class="toolbar" hidden><label class="search" for="query">Search jobs and descriptions<input type="search" id="query" placeholder="Try a role, employer, or skill"></label>
+    <label class="check"><input type="checkbox" id="new-only"> New only</label><button type="button" id="reset">Clear filters</button><button type="button" id="download" class="export">Download jobs for AI</button></div>
+    <p id="result-count" class="results" aria-live="polite">{len(records)} jobs</p><p id="empty-results" {'hidden' if records else ''}>No jobs match. Try clearing the filters, or check source health if the tracker is empty.</p>
+    <div class="jobs">{cards}</div><p class="footnote">Descriptions show the text captured by the scraper, without shortening it on this page. Some sources may provide only part of the posting. New means added in the latest tracker update. The tracker keeps postings up to 21 days old plus undated listings.</p></main>
+    <script>{SCRIPT}</script></body></html>"""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output_path.with_suffix('.tmp')
+    temporary.write_text(page, encoding='utf-8')
+    temporary.replace(output_path)
 
-def _records(ws):
-    """Presentation only: preserve the installed scope/seniority guards and ordering."""
-    from src.matching import parse_posted
-    if ws is None:return []
-    records=[]
-    profile=yaml.safe_load(CV_PROFILE_FILE.read_text(encoding="utf-8")) if CV_PROFILE_FILE.exists() else {}
-    related_enabled=((profile or {}).get("related_roles") or {}).get("enabled") is True
-    for row in range(2,ws.max_row+1):
-        record={col:ws.cell(row,i+1).value for i,col in enumerate(COLUMNS)}
-        if all(v is None for v in record.values()):continue
-        if excluded_seniority(record.get('Job Title')) or not allowed_job({'city':record.get('City'),'company':record.get('Company'),'url':record.get('URL'),'location':record.get('Location')}):continue
-        if record.get('Match Type')=='Related role' and not related_enabled:continue
-        raw=record.get('Job Posted');posted=parse_posted(raw)
-        score=record.get('Relevance Score (1-10)');score=score if isinstance(score,(int,float)) else 0
-        rank,area=area_priority(record.get('Location'))
-        url=str(record.get('URL') or '')
-        if urlparse(url).scheme not in ('http','https') or not urlparse(url).netloc:url=''
-        records.append(dict(city=record.get('City'),match_type=str(record.get('Match Type') or ''),match_reason=str(record.get('Match Reason') or ''),title=str(record.get('Job Title') or 'Untitled vacancy'),company=str(record.get('Company') or 'Employer unspecified'),location=str(record.get('Location') or 'Location not recorded'),score=score,evidence=str(record.get('Relevance Evidence') or ''),checks=str(record.get('Requirements to Check') or ''),rank=rank,area=area,url=url,posted=posted.isoformat() if posted else '',raw_date=str(raw or ''),new=_rgb_matches(ws.cell(row,1),NEW_ROW_FILL)))
-    return sorted(records,key=lambda r:(not r['new'],-r['score'],r['rank'],r['company'].casefold(),r['title'].casefold()))
 
-STYLE = r"""
-:root{--bg:#f4f6f8;--ink:#172b36;--muted:#596d79;--line:#dce5e9;--accent:#086c65;--soft:#e7f4f0;--white:#fff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;line-height:1.5}a{color:var(--accent)}button,input,select{font:inherit}button,select{cursor:pointer}button,a,input,select,summary{touch-action:manipulation}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #c36b14;outline-offset:4px}[hidden]{display:none!important}.skip{position:absolute;left:16px;top:-80px;background:white;padding:12px;z-index:5}.skip:focus{top:12px}.topbar{background:#fff;border-bottom:1px solid var(--line)}.nav{max-width:1200px;margin:auto;padding:19px 28px;display:flex;align-items:center;justify-content:space-between;gap:20px}.brand{display:flex;align-items:center;gap:12px;font-weight:750;letter-spacing:-.4px}.mark{width:34px;height:34px;border-radius:11px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:18px}.nav small{color:var(--muted)}.nav a{font-size:13px;text-decoration:none}.shell{max-width:1200px;margin:auto;padding:42px 28px}.eyebrow{font-size:11px;letter-spacing:2px;font-weight:750;color:var(--accent);text-transform:uppercase}h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.6px;line-height:1.15;margin:10px 0 14px}h2{letter-spacing:-.5px}.hero{display:flex;align-items:flex-start;justify-content:space-between;gap:32px}.hero p{color:var(--muted);max-width:650px;margin:0 0 16px}.stamp{font-size:12px;color:var(--muted);padding:12px 15px;border:1px solid var(--line);border-radius:12px;background:white;white-space:nowrap}.stamp strong{display:block;color:var(--ink);font-weight:600}.scope{display:flex;flex-wrap:wrap;gap:8px}.scope span,.pill{display:inline-block;padding:5px 10px;border:1px solid var(--line);border-radius:30px;font-size:11px;background:white;color:var(--muted)}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:30px 0}.metric{background:white;border:1px solid var(--line);border-radius:16px;padding:19px 22px}.metric strong{display:block;font-size:29px;line-height:1.25;letter-spacing:-1px}.metric span{font-size:12px;color:var(--muted)}.workspace{display:grid;grid-template-columns:235px minmax(0,1fr);gap:26px;align-items:start}.filters{background:white;border:1px solid var(--line);border-radius:18px;padding:21px;position:sticky;top:20px}.filters h2{font-size:16px;margin:0 0 20px}.filters label{display:block;font-size:12px;font-weight:650;margin:18px 0 7px}.filters select,.filters input[type=search]{width:100%;border:1px solid #c9d7dc;border-radius:9px;background:#fff;color:var(--ink);padding:10px;min-height:43px}.filters .check{display:flex;align-items:center;gap:9px;font-weight:400;margin:18px 0}.filters input[type=checkbox]{accent-color:var(--accent);width:17px;height:17px}.hint{font-size:11px;color:var(--muted);line-height:1.6}.reset{border:0;background:transparent;color:var(--accent);padding:10px 0;font-size:12px;text-decoration:underline}.results-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 16px}.results-head h2{font-size:19px;margin:0}.results-head p{font-size:12px;color:var(--muted);margin:3px 0}.results-head select{border:1px solid var(--line);background:white;padding:9px;border-radius:9px;font-size:12px;max-width:210px}.jobs{display:grid;gap:13px}.job-card{border:1px solid var(--line);border-radius:17px;background:white;padding:22px 24px;transition:border-color .15s,box-shadow .15s}.job-card:hover{border-color:#9bbdb7;box-shadow:0 6px 18px #172b3608}.job-top{display:flex;align-items:flex-start;justify-content:space-between;gap:16px}.employer{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:650;color:var(--muted)}.avatar{display:grid;place-items:center;width:30px;height:30px;background:#f0f4f6;border:1px solid #e6ecef;border-radius:9px;font-size:10px;color:#526773}.job-card h3{font-size:19px;letter-spacing:-.35px;line-height:1.4;margin:12px 0 8px;overflow-wrap:anywhere}.job-card h3 a{color:var(--ink);text-decoration:none}.job-card h3 a:hover{text-decoration:underline}.score{background:var(--soft);border-radius:10px;padding:7px 11px;font-size:12px;white-space:nowrap;color:#075b55}.score b{font-size:17px}.location{font-size:12px;color:var(--muted);margin:0}.job-foot{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-top:18px;padding-top:15px;border-top:1px solid #edf1f3}.badges{display:flex;align-items:center;flex-wrap:wrap;gap:7px}.pill{background:#f8fafb;border-color:#e3eaed}.pill.preferred{color:#075b55;background:#edf7f3;border-color:#cce6dc}.pill.new{color:#895207;background:#fff7e5;border-color:#f0dfb4}.apply{font-size:12px;text-decoration:none;font-weight:700;white-space:nowrap}.empty{background:white;border:1px dashed #b6c9ce;border-radius:16px;padding:40px;text-align:center;color:var(--muted)}.empty strong{display:block;color:var(--ink);margin-bottom:6px}.board-footer{font-size:11px;color:var(--muted);margin-top:22px}.health-panel{max-width:1144px;margin:0 auto 36px;border:1px solid var(--line);border-radius:18px;background:white;overflow:hidden}.health-panel>summary{padding:22px 24px;cursor:pointer;font-size:15px;font-weight:650}.health-panel>summary span{font-weight:400;color:var(--muted);font-size:12px;margin-left:10px}.health-content{padding:0 24px 24px}.health-content>p{font-size:12px;color:var(--muted)}.health-stats{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:15px}.health-stats span{font-size:11px;padding:6px 10px;background:#f3f6f8;border-radius:8px}.scroll-wrap{overflow:auto;max-height:520px;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;font-size:11px}th,td{text-align:left;vertical-align:top;padding:11px;border-bottom:1px solid var(--line)}th{background:#edf3f4;position:sticky;top:0;z-index:1;white-space:nowrap}td{min-width:100px}td:last-child{min-width:290px;max-width:550px;overflow-wrap:anywhere}.health-content details{font-size:11px}.health-content details summary{cursor:pointer;color:var(--accent)}.health-content details div{padding-top:10px}.noscript{padding:12px;background:#fff4da;font-size:12px}.demo-banner{background:#fff2d7;padding:10px 28px;font-size:12px;text-align:center}@media(max-width:800px){.shell{padding:28px 18px}.nav{padding:15px 18px}.hero{display:block}.stamp{display:inline-block;margin-top:18px}.metrics{grid-template-columns:repeat(2,1fr);gap:10px}.workspace{grid-template-columns:1fr}.filters{position:static}.filters h2{margin-bottom:12px}.filters label{margin-top:12px}.health-panel{margin:0 18px 28px}.results-head{align-items:flex-start}.job-card{padding:18px}.job-card h3{font-size:17px}.job-foot{align-items:flex-start}.nav small{display:none}.health-panel>summary span{display:block;margin:5px 0 0}}@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-"""
-
-
-def _card(r,index):
-    e=_escape
-    url=e(r['url']);title=e(r['title'])
-    title_link=f"<a href='{url}' target='_blank' rel='noopener noreferrer'>{title}</a>" if r['url'] else title
-    badge="<span class='new-flag'>NEW</span>" if r['new'] else ''
-    related="<span class='related-flag'>Related</span>" if r.get('match_type')=='Related role' else ''
-    date='Posted '+r['posted'] if r['posted'] else 'Date unknown'
-    score=str(r['score'])+'/10' if r['score'] else 'Not scored'
-    evidence=e(r['evidence'])
-    checks='<small>Check: '+e(r['checks'])+'</small>' if r['checks'] else ''
-    cls='job-row is-new' if r['new'] else 'job-row'
-    return f"""<article class='{cls}'><div class='role'><div class='title-line'>{badge}<h2>{title_link}</h2>{related}</div><p class='employer'>{e(r['company'])}</p></div><div class='workplace'>{e(r['location'])}</div><div class='match-note'><span class='score'>{e(score)}</span><small>{evidence}</small>{checks}</div><div class='posted'>{e(date)}</div></article>"""
-
-LIST_STYLE=r"""
-.shell{max-width:1340px;padding:25px 28px}.nav{max-width:1340px;padding:16px 28px}.list-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin-bottom:18px}.list-heading h1{font-size:27px;letter-spacing:-.8px;margin:0 0 5px}.list-heading p{margin:0;color:var(--muted);font-size:12px}.list-heading .stamp{font-size:11px;padding:9px 12px}.job-list{border:1px solid var(--line);border-radius:16px;background:white;overflow:hidden}.list-columns,.job-row{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(0,1.3fr) 130px 150px 115px;gap:22px;align-items:center;padding:20px 24px}.list-columns{background:#edf3f4;padding-top:12px;padding-bottom:12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}.job-row{border-top:1px solid #e8eef1}.job-row:hover{background:#f7fbfa}.job-row h2{font-size:17px;line-height:1.45;letter-spacing:-.2px;margin:0 0 6px;overflow-wrap:anywhere}.job-row h2 a{color:var(--ink);text-decoration:none}.job-row h2 a:hover{text-decoration:underline}.job-row .employer{font-size:12px;margin:0 0 5px;font-weight:400}.workplace,.posted{font-size:12px;color:var(--muted);overflow-wrap:anywhere}.area-label{display:block;font-size:10px;color:var(--accent);margin-top:5px}.action{text-align:right}.mobile-label{display:none}.health-panel{max-width:1284px}.score{display:inline-block}.scope-note{font-size:11px;color:var(--muted);margin-top:14px}.empty{border:0}.job-row .pill.new{font-size:10px;padding:2px 8px}@media(max-width:1050px){.list-columns,.job-row{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 100px 125px;gap:15px}.list-columns span:last-child{display:none}.action{grid-column:1/-1;text-align:left}}@media(max-width:700px){.shell{padding:22px 16px}.nav{padding:14px 16px}.list-heading{display:block}.list-heading .stamp{display:inline-block;margin-top:12px}.list-columns{display:none}.job-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr);padding:20px 18px;gap:15px}.role{grid-column:1/-1}.job-row h2{font-size:18px}.mobile-label{display:block;font-size:10px;margin-bottom:6px;color:var(--muted)}.posted{grid-column:1/-1}.action{grid-column:1/-1}.health-panel{margin:0 16px 25px}.nav small{display:none}}
-"""
-
-SCAN_STYLE=r"""
-.shell{max-width:1500px;padding:12px 20px}.nav{max-width:1500px;padding:10px 20px}.list-heading{margin-bottom:10px;align-items:center}.list-heading h1{font-size:21px;margin:0 0 3px}.list-heading .stamp{font-size:10px;padding:5px 9px}.list-heading .stamp strong{font-size:11px}.job-list{border-radius:8px}.list-columns,.job-row{grid-template-columns:minmax(0,3fr) minmax(0,1.5fr) minmax(120px,1.3fr) 145px;gap:14px;padding:10px 15px}.list-columns{font-size:11px;padding-top:8px;padding-bottom:8px}.job-row{border-left:4px solid transparent;align-items:start}.job-row.is-new{background:#effaf5;border-left-color:#087f5b}.job-row h2{font-size:15px;line-height:1.35;margin:0}.title-line{display:flex;gap:7px;align-items:baseline;flex-wrap:wrap}.title-line h2{min-width:0;overflow-wrap:anywhere}.employer{font-size:12px!important;margin:3px 0 0!important;color:#334155!important;font-weight:600}.workplace,.posted{font-size:12px;line-height:1.5}.score{padding:3px 7px;font-size:11px}.score b{font-size:15px}.new-flag{font-size:10px;font-weight:800;color:#fff;background:#087f5b;border-radius:3px;padding:2px 5px;letter-spacing:.4px}.related-flag{font-size:10px;color:#6b4d10;background:#fff2d4;padding:2px 5px;border-radius:3px}.scope-note{font-size:10px;margin-top:9px}.batch-title{padding:8px 15px;background:#e5f4ed;color:#14533e;font-size:12px;font-weight:800;border-top:1px solid #d6e6de}.batch-title.existing{background:#f1f5f9;color:#475569}.scan-summary{font-size:12px;color:#475569}.scan-summary strong{color:#087f5b}
-@media(max-width:800px){.shell{padding:10px}.nav{padding:10px}.list-heading{align-items:flex-start}.list-heading .stamp{max-width:145px}.list-columns{display:none}.job-row{display:grid;grid-template-columns:minmax(0,1fr) 65px;gap:4px 10px;padding:10px}.role{grid-column:1}.match-note{grid-column:1/-1;font-size:11px;color:var(--muted)}.workplace{grid-column:1;grid-row:2}.posted{grid-column:1;grid-row:3;font-size:11px}.title-line h2{font-size:14px}.topbar small{display:none}.brand{font-size:14px}.list-heading h1{font-size:19px}}
-@media(prefers-color-scheme:dark){.job-row.is-new{background:#142e26}.employer{color:#d2dedb!important}.workplace,.posted,.scan-summary{color:#c3cecb}.batch-title{background:#18382c;color:#c4f2da}.batch-title.existing{background:#26323b;color:#d9e3ec}.related-flag{background:#4a3a17;color:#ffe3a0}.scan-summary strong{color:#76d8c4}}
-"""
-
-def generate(tracker_path: Path = TRACKER_FILE, output_path: Path = OUTPUT_FILE) -> None:
-    output_path=Path(output_path);output_path.parent.mkdir(parents=True,exist_ok=True)
-    wb=None
-    try:
-        if Path(tracker_path).exists():wb=load_workbook(tracker_path)
-        ws=wb['Jobs'] if wb and 'Jobs' in wb.sheetnames else (wb.active if wb else None)
-        records=_records(ws)
-    finally:
-        if wb:wb.close()
-    stamp=dt.datetime.now(dt.timezone.utc).strftime('%d %b %Y, %H:%M UTC')
-    def section(items, anchor, heading, empty):
-        records = items
-        new_count = sum(bool(r['new']) for r in records)
-        cards=''.join(("<div class='batch-title'>New this update</div>" if i==0 and r['new'] else "<div class='batch-title existing'>Already tracked</div>" if (i==0 or records[i-1]['new']) and not r['new'] else '')+_card(r,i) for i,r in enumerate(records))
-        if not cards:
-            cards = f"<div class='empty'><strong>{_escape(empty)}</strong>Check source health for coverage details.</div>"
-        return f"""<section id='{anchor}' aria-labelledby='{anchor}-title' style='margin:0 0 26px;scroll-margin-top:16px'>
-<div class='list-heading'><div><h1 id='{anchor}-title'>{_escape(heading)}</h1><p class='scan-summary'><strong>{new_count} new this update</strong> · {len(records)} tracked</p></div></div>
-<div class='job-list'><div class='list-columns' aria-hidden='true'><span>Role &amp; employer</span><span>Workplace</span><span>CV relevance</span><span>Posting date</span></div>{cards}</div></section>"""
-    munich = [r for r in records if r['city'] == 'Munich']
-    html=f"""<!doctype html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Job Tracker | Munich region</title><style>{STYLE}{LIST_STYLE}{SCAN_STYLE}.match-note small{{display:block;font-size:11px;margin-top:3px;overflow-wrap:anywhere}}</style></head><body>
-<a class='skip' href='#jobs'>Skip to jobs</a><header class='topbar'><div class='nav'><div class='brand'><span class='mark' aria-hidden='true'>jt</span>Job Tracker</div><nav aria-label='Jump to section' style='display:flex;gap:12px;flex-wrap:wrap'><a href='#munich'>Munich</a><a href='#scraper-health'>Source health</a></nav></div></header>
-<main class='shell' id='jobs'><p class='scope-note'>Page generated: {_escape(stamp)}. Not a guarantee of source freshness.</p>
-{section(munich, 'munich', 'Munich region', 'No Munich jobs tracked')}
-<p class='scope-note'>21-day rule plus undated jobs. New this update means added in the latest tracker update, not newly posted or unread. No relevance score cutoff. Rules v2 and Hybrid v2 identify updated scores. Scores reflect evidence in the job description, not eligibility. Unscored means no usable description or not yet refreshed.</p></main></body></html>"""
-    output_path.write_text(html,encoding='utf-8')
-
-if __name__=='__main__':generate()
+if __name__ == '__main__':
+    generate()
 '''
 class _BundledLoader(_abc.SourceLoader):
     def __init__(self, fullname):
