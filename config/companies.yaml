@@ -1348,7 +1348,7 @@ companies:
   - Taufkirchen
 - name: Tado
   city: Munich
-  careers_url: https://tado.jobs.personio.de/?language=en
+  careers_url: https://tado.jobs.personio.com/?language=en
   ats: personio
   board_token: tado
   enabled: true
@@ -1356,8 +1356,8 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -5201,16 +5201,16 @@ companies:
   - Taufkirchen
 - name: MaibornWolff
   city: Munich
-  careers_url: https://maibornwolff.jobs.personio.de/?language=de
-  ats: personio
-  board_token: maibornwolff
+  careers_url: https://jobs.maibornwolff.de/l/en/
+  ats: public_board
+  board_token: ''
   enabled: true
   priority: 2
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: public_board_evidence_github_pending_2026-11-30
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -6363,7 +6363,7 @@ companies:
   - Muenchen
 - name: Arteus Energy
   city: Munich
-  careers_url: https://arteus-energy.jobs.personio.de/
+  careers_url: https://arteus-energy.jobs.personio.de/?language=de
   ats: personio
   board_token: arteus-energy
   enabled: true
@@ -6371,8 +6371,8 @@ companies:
   sector:
   - energy infrastructure
   detail_fetch_mode: matched_only
-  verification_status: public_board_identified_github_pending_2026-11-30
-  source_origin: munich_employer_expansion
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - München
@@ -6894,16 +6894,16 @@ companies:
   max_pages: 12
 - name: Mistral AI
   city: Munich
-  careers_url: https://jobs.lever.co/mistral
-  ats: lever
-  board_token: mistral
+  careers_url: https://jobs.ashbyhq.com/mistral.ai
+  ats: ashby
+  board_token: mistral.ai
   enabled: true
   priority: 2
   sector:
   - enterprise AI delivery
   detail_fetch_mode: matched_only
-  verification_status: public_board_evidence_github_pending_2026-11-30
-  source_origin: munich_employer_expansion
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7105,16 +7105,16 @@ companies:
   max_pages: 12
 - name: MBDA Deutschland
   city: Munich
-  careers_url: https://www.mbda-deutschland.de/karriere/
-  ats: auto
+  careers_url: https://www.mbda-careers.de/stellen/mbda/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 1
   sector:
   - defence
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7163,16 +7163,16 @@ companies:
   max_pages: 12
 - name: DLR (German Aerospace Center)
   city: Munich
-  careers_url: https://www.dlr.de/en/dlr/careers-at-dlr
-  ats: auto
+  careers_url: https://jobs.dlr.de/search/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 1
   sector:
   - aerospace research
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7205,16 +7205,16 @@ companies:
   max_pages: 12
 - name: HPS GmbH
   city: Munich
-  careers_url: https://www.hps-gmbh.com/careers/
-  ats: auto
+  careers_url: https://www.hps-gmbh.com/career-at-hps/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 2
   sector:
   - space software
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7242,16 +7242,16 @@ companies:
   max_pages: 12
 - name: Gauss Fusion
   city: Munich
-  careers_url: https://www.gauss-fusion.com/careers/
-  ats: auto
-  board_token: ''
+  careers_url: https://gauss.jobs.personio.com/?language=en
+  ats: personio
+  board_token: gauss
   enabled: true
   priority: 2
   sector:
   - fusion energy
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7261,16 +7261,16 @@ companies:
   max_pages: 12
 - name: Munich Quantum Valley
   city: Munich
-  careers_url: https://www.munich-quantum-valley.de/career
-  ats: auto
+  careers_url: https://www.munich-quantum-valley.de/service/jobs
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - quantum research
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7279,16 +7279,16 @@ companies:
   max_pages: 12
 - name: European Southern Observatory (ESO)
   city: Munich
-  careers_url: https://www.eso.org/public/about-eso/jobs/
-  ats: auto
+  careers_url: https://recruitment.eso.org/jobs
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - research organisation
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7298,16 +7298,16 @@ companies:
   max_pages: 12
 - name: Roboception
   city: Munich
-  careers_url: https://roboception.com/en/career/
-  ats: auto
+  careers_url: https://roboception.com/about/careers-at-roboception/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - robotics
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7316,16 +7316,16 @@ companies:
   max_pages: 12
 - name: Magazino
   city: Munich
-  careers_url: https://www.magazino.eu/careers/
-  ats: auto
-  board_token: ''
+  careers_url: https://magazino.jobs.personio.de/?language=de
+  ats: personio
+  board_token: magazino
   enabled: true
   priority: 3
   sector:
   - robotics and logistics
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7406,16 +7406,16 @@ companies:
   max_pages: 12
 - name: VERBUND Germany
   city: Munich
-  careers_url: https://www.verbund.com/en-at/about-verbund/careers
-  ats: auto
+  careers_url: https://jobs.verbund.com/de/jobportal/offene-stellen
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 1
   sector:
   - energy trading and renewables
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7424,16 +7424,16 @@ companies:
   max_pages: 12
 - name: Ampeers Energy
   city: Munich
-  careers_url: https://ampeers.jobs.personio.de/
+  careers_url: https://ampeers-energy-gmbh.jobs.personio.com/
   ats: personio
-  board_token: 'ampeers'
+  board_token: ampeers-energy-gmbh
   enabled: true
   priority: 2
   sector:
   - energy software
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7442,16 +7442,16 @@ companies:
   max_pages: 12
 - name: ILF Consulting Engineers
   city: Munich
-  careers_url: https://www.ilf.com/careers/
-  ats: auto
+  careers_url: https://jobs.ger.ilf.com/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 2
   sector:
   - energy engineering consulting
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7460,16 +7460,16 @@ companies:
   max_pages: 12
 - name: Obermeyer Planen + Beraten
   city: Munich
-  careers_url: https://www.opb.de/karriere
-  ats: auto
+  careers_url: https://karriere.obermeyer-group.com/Jobs/1?lang=ger&search=1
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - infrastructure engineering
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7478,16 +7478,16 @@ companies:
   max_pages: 12
 - name: Siemens Mobility
   city: Munich
-  careers_url: https://www.mobility.siemens.com/global/en/company/careers.html
-  ats: auto
+  careers_url: https://jobs.siemens.com/en_US/externaljobs/SearchJobs/?42394=22162546&42394_format=17553&listFilterMode=1&folderRecordsPerPage=6
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 2
   sector:
   - rail and mobility
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7550,16 +7550,16 @@ companies:
   max_pages: 12
 - name: Fraunhofer-Gesellschaft
   city: Munich
-  careers_url: https://www.fraunhofer.de/en/jobs-and-careers.html
-  ats: auto
+  careers_url: https://jobs.fraunhofer.de/Vacancies?Extended=Search&locale=de_DE
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 2
   sector:
   - research
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7611,16 +7611,16 @@ companies:
   max_pages: 12
 - name: Ludwig-Maximilians-Universität München
   city: Munich
-  careers_url: https://www.lmu.de/de/die-lmu/arbeiten-an-der-lmu/stellenangebote/
-  ats: auto
+  careers_url: https://www.lmu.de/de/die-lmu/arbeiten-an-der-lmu/stellenportal/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - university
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7629,16 +7629,16 @@ companies:
   max_pages: 12
 - name: Universität der Bundeswehr München
   city: Munich
-  careers_url: https://www.unibw.de/jobs
-  ats: auto
+  careers_url: https://www.unibw.de/stellenausschreibungen
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 2
   sector:
   - university and defence research
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7648,16 +7648,16 @@ companies:
   max_pages: 12
 - name: Hochschule München
   city: Munich
-  careers_url: https://www.hm.edu/hm/jobs/index.de.html
-  ats: auto
+  careers_url: https://hm.edu/arbeiten_an_der_hm/jetzt_bewerben/jetzt_bewerben_uebersicht.de.html
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - university
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7702,16 +7702,16 @@ companies:
   max_pages: 12
 - name: AOK Bayern
   city: Munich
-  careers_url: https://www.aok.de/pk/bayern/karriere/
-  ats: auto
+  careers_url: https://www.aok.de/karriere/stellenangebote/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - public health insurance
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7777,16 +7777,16 @@ companies:
   max_pages: 12
 - name: STMicroelectronics Munich
   city: Munich
-  careers_url: https://www.st.com/content/st_com/en/about/careers-at-st.html
-  ats: auto
-  board_token: ''
+  careers_url: https://stmicroelectronics.eightfold.ai/careers?location=Munich&hl=en
+  ats: eightfold
+  board_token: stmicroelectronics.com
   enabled: true
   priority: 3
   sector:
   - semiconductors
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7889,16 +7889,16 @@ companies:
   max_pages: 12
 - name: Computacenter Munich
   city: Munich
-  careers_url: https://www.computacenter.com/de-de/karriere
-  ats: auto
+  careers_url: https://careers.computacenter.com/de/search
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - IT services
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7925,16 +7925,16 @@ companies:
   max_pages: 12
 - name: Ferchau Munich
   city: Munich
-  careers_url: https://www.ferchau.com/de/de/karriere
-  ats: auto
+  careers_url: https://touch.ferchau.com/de/de
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - engineering services
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -7979,16 +7979,16 @@ companies:
   max_pages: 12
 - name: ALTEN Germany
   city: Munich
-  careers_url: https://www.alten.de/karriere/
-  ats: auto
+  careers_url: https://www.alten-germany.de/jobboerse-finde-deinen-traumjob/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - engineering services
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8069,16 +8069,16 @@ companies:
   max_pages: 12
 - name: Horváth
   city: Munich
-  careers_url: https://www.horvath-partners.com/en/careers
-  ats: auto
+  careers_url: https://www.horvath-partners.com/de/karriere/jobs/jobsuche
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 2
   sector:
   - management consulting
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8123,16 +8123,16 @@ companies:
   max_pages: 12
 - name: Allianz Global Investors
   city: Munich
-  careers_url: https://www.allianzgi.com/en/careers
-  ats: auto
+  careers_url: https://careers.allianz.com/global/en/search-results?keywords=Allianz%20Global%20Investors
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - asset management
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8297,16 +8297,16 @@ companies:
   max_pages: 12
 - name: Constantin Film
   city: Munich
-  careers_url: https://www.constantin-film.de/karriere/
-  ats: auto
+  careers_url: https://constantin.film/unternehmen/karriere/jobs/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - media
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8335,16 +8335,16 @@ companies:
   max_pages: 12
 - name: Sport1 Medien
   city: Munich
-  careers_url: https://www.sport1-medien.de/karriere
-  ats: auto
+  careers_url: https://www.sport1.de/unternehmen/karriere
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - media
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8354,16 +8354,16 @@ companies:
   max_pages: 12
 - name: FC Bayern München
   city: Munich
-  careers_url: https://fcbayern.com/de/club/karriere
-  ats: auto
+  careers_url: https://careers.fcbayern.com/go/Alle-Jobangebote-anzeigen/8774701/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - sports organisation
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8372,16 +8372,16 @@ companies:
   max_pages: 12
 - name: Olympiapark München
   city: Munich
-  careers_url: https://www.olympiapark.de/de/ueber-uns/karriere/
-  ats: auto
+  careers_url: https://www.olympiapark.de/de/der-olympiapark/karriere
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - venues and events
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8390,16 +8390,16 @@ companies:
   max_pages: 12
 - name: Deutsches Museum
   city: Munich
-  careers_url: https://www.deutsches-museum.de/karriere
-  ats: auto
+  careers_url: https://www.deutsches-museum.de/museum/ueber-uns/karriere/stellenangebote
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - museum
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8426,16 +8426,16 @@ companies:
   max_pages: 12
 - name: SportScheck
   city: Munich
-  careers_url: https://karriere.sportscheck.com/
-  ats: auto
+  careers_url: https://recruitingapp-5384.de.umantis.com/Jobs/1
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - retail
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8462,16 +8462,16 @@ companies:
   max_pages: 12
 - name: Paulaner Brauerei Gruppe
   city: Munich
-  careers_url: https://www.paulanergruppe.de/karriere
-  ats: auto
+  careers_url: https://paulaner.softgarden.io/vacancies
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - food and beverage
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8480,16 +8480,16 @@ companies:
   max_pages: 12
 - name: BOGNER
   city: Munich
-  careers_url: https://www.bogner.com/en-de/career/
-  ats: auto
+  careers_url: https://www.bogner.com/de-ch/s/jobboard/7.html
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - fashion
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8498,16 +8498,16 @@ companies:
   max_pages: 12
 - name: dtv Verlag
   city: Munich
-  careers_url: https://www.dtv.de/karriere
-  ats: auto
+  careers_url: https://karriere.dtv.de/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - publishing
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8516,16 +8516,16 @@ companies:
   max_pages: 12
 - name: Penguin Random House Verlagsgruppe
   city: Munich
-  careers_url: https://www.penguinrandomhouse.de/Karriere
-  ats: auto
+  careers_url: https://jobsearch.createyourowncareer.com/PRH_DEU/search/?q=&searchResultView=LIST&locale=de_DE
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - publishing
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
