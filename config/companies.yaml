@@ -37,7 +37,7 @@ companies:
   - Taufkirchen
 - name: Siemens Energy
   city: Munich
-  careers_url: https://jobs.siemens-energy.com/de_DE/jobs/SearchJobsGermany
+  careers_url: https://jobs.omterra.com/de_DE/jobs/SearchJobsGermany
   ats: public_board
   board_token: ''
   enabled: true
@@ -45,8 +45,8 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: replacement_route_github_pending
-  source_origin: verify_careers_autofix
+  verification_status: redirect_observed_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -645,16 +645,16 @@ companies:
   - Taufkirchen
 - name: NTT DATA Germany
   city: Munich
-  careers_url: https://de.nttdata.com/karriere
-  ats: auto
+  careers_url: https://de.nttdata.com/stellenangebote
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -1205,7 +1205,7 @@ companies:
   - Taufkirchen
 - name: Tubulis
   city: Munich
-  careers_url: https://tubulis-gmbh.jobs.personio.com/?language=en
+  careers_url: https://tubulis-gmbh.jobs.personio.de/?language=en
   ats: personio
   board_token: tubulis-gmbh
   enabled: true
@@ -1213,8 +1213,8 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -1259,16 +1259,16 @@ companies:
   - Taufkirchen
 - name: Egym
   city: Munich
-  careers_url: https://egym.jobs.personio.de/
-  ats: personio
+  careers_url: https://jobs.ashbyhq.com/egym
+  ats: ashby
   board_token: egym
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: replacement_route_github_pending
-  source_origin: verify_careers_autofix
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -1295,16 +1295,16 @@ companies:
   - Taufkirchen
 - name: Freeletics
   city: Munich
-  careers_url: https://jobs.lever.co/freeletics
-  ats: lever
-  board_token: freeletics
+  careers_url: https://www.freeletics.com/en/corporate/jobs/
+  ats: public_board
+  board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: public_board_evidence_github_pending_2026-11-30
-  source_origin: original_config
+  verification_status: official_page_found_extraction_unverified_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -1350,16 +1350,16 @@ companies:
   - Taufkirchen
 - name: Tado
   city: Munich
-  careers_url: https://jobs.workable.com/company/aNSv1cNC8vCJ6CvvqSoLe9/jobs-at-tado
-  ats: workable
+  careers_url: https://tado.jobs.personio.de/?language=en
+  ats: personio
   board_token: tado
   enabled: true
   priority: 2
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: replacement_route_github_pending
-  source_origin: verify_careers_autofix
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -1602,16 +1602,16 @@ companies:
   - Taufkirchen
 - name: Rodenstock
   city: Munich
-  careers_url: https://www.rodenstock.com/career
-  ats: auto
+  careers_url: https://rodenstock.hr4you.org/job_finder.php?changelanguage=de&from=change_page&page=1
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -1692,16 +1692,16 @@ companies:
   - Taufkirchen
 - name: PwC Germany
   city: Munich
-  careers_url: https://www.pwc.de/de/karriere.html
-  ats: auto
+  careers_url: https://jobs.pwc.de/de/de/search-results
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: not_reverified
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -2071,16 +2071,16 @@ companies:
   max_pages: 35
 - name: IAV
   city: Munich
-  careers_url: https://career.iav.com/en
-  ats: auto
+  careers_url: https://www.iav.com/de/karriere/jobangebote/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -2107,7 +2107,7 @@ companies:
   - Taufkirchen
 - name: Magna International Munich
   city: Munich
-  careers_url: https://www.magna.com/company/careers
+  careers_url: https://magna.wd3.myworkdayjobs.com/Magna
   ats: workday
   board_token: ''
   enabled: true
@@ -2115,8 +2115,8 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -2143,7 +2143,7 @@ companies:
   - Taufkirchen
 - name: AstraZeneca Munich
   city: Munich
-  careers_url: https://careers.astrazeneca.com/
+  careers_url: https://astrazeneca.wd3.myworkdayjobs.com/Careers
   ats: workday
   board_token: ''
   enabled: true
@@ -2151,8 +2151,8 @@ companies:
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -2755,22 +2755,23 @@ companies:
   - Taufkirchen
 - name: msg
   city: Munich
-  careers_url: https://www.msg.group/de/karriere/bewerbungsprozess/
-  ats: auto
+  careers_url: https://karriere.msg.group/msg-group-de/de/karriere/aktuelle-stellenangebote/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 1
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
-  source_origin: verify_careers_autofix
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
   - München
   - Ottobrunn
   - Taufkirchen
+  - Ismaning
 - name: Sopra Steria
   city: Munich
   careers_url: https://careers.smartrecruiters.com/SopraSteria1
@@ -3331,16 +3332,16 @@ companies:
   - Taufkirchen
 - name: Hubert Burda Media
   city: Munich
-  careers_url: https://www.burda.com/de/karriere/
-  ats: auto
+  careers_url: https://www.burda.com/de/karriere/suche/?location=M%C3%BCnchen
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -3692,15 +3693,15 @@ companies:
 - name: Workpath
   city: Munich
   careers_url: https://workpath.jobs.personio.de/?language=en
-  ats: public_board
-  board_token: ''
+  ats: personio
+  board_token: workpath
   enabled: true
   priority: 2
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: replacement_route_github_pending
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -4537,16 +4538,16 @@ companies:
   - Taufkirchen
 - name: Berylls Group
   city: Munich
-  careers_url: https://berylls-group.com/karriere/
-  ats: auto
+  careers_url: https://www.berylls.com/en/careers/
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -5509,7 +5510,7 @@ companies:
   source_origin: expansion_candidate
 - name: Constellr
   city: Munich
-  careers_url: https://job-boards.eu.greenhouse.io/constellrgmbh
+  careers_url: https://job-boards.greenhouse.io/constellrgmbh
   ats: greenhouse
   board_token: constellrgmbh
   enabled: true
@@ -5523,8 +5524,8 @@ companies:
   - München
   max_pages: 30
   detail_fetch_mode: matched_only
-  verification_status: replacement_route_github_pending
-  source_origin: expansion_candidate
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
 - name: QuantumDiamonds
   city: Munich
   careers_url: https://jobs.ashbyhq.com/quantumdiamonds
@@ -6966,7 +6967,6 @@ companies:
   - München
   source_seconds: 45
   max_pages: 12
-
 - name: VÆRIDION
   city: Munich
   careers_url: https://jobs.ashbyhq.com/vaeridion
@@ -7146,16 +7146,16 @@ companies:
   max_pages: 12
 - name: NETMA (NATO Eurofighter and Tornado Management Agency)
   city: Munich
-  careers_url: https://www.netma.nato.int/
-  ats: auto
+  careers_url: https://www.nato.int/en/work-with-us/careers/vacancies
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 1
   sector:
   - defence programme management
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: official_group_board_coverage_unverified_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -7426,7 +7426,7 @@ companies:
   max_pages: 12
 - name: Ampeers Energy
   city: Munich
-  careers_url: https://ampeers-energy-gmbh.jobs.personio.com/
+  careers_url: https://ampeers-energy-gmbh.jobs.personio.de/?language=en
   ats: personio
   board_token: ampeers-energy-gmbh
   enabled: true
@@ -7434,8 +7434,8 @@ companies:
   sector:
   - energy software
   detail_fetch_mode: matched_only
-  verification_status: replacement_route_github_pending
-  source_origin: verify_careers_autofix
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -7498,16 +7498,16 @@ companies:
   max_pages: 12
 - name: Deutsche Bahn (Munich)
   city: Munich
-  careers_url: https://db.jobs/
-  ats: auto
+  careers_url: https://db.jobs/service/search/de-de/5441588?country=Deutschland&itemsPerPage=20&location=M%C3%BCnchen&pageNum=0&qli=true&query=&sort=score
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - rail
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -7552,7 +7552,7 @@ companies:
   max_pages: 12
 - name: Fraunhofer-Gesellschaft
   city: Munich
-  careers_url: https://jobs.fraunhofer.de/Vacancies?Extended=Search&locale=de_DE
+  careers_url: https://jobs.fraunhofer.de/go/All-Job-Offers/5366301/?q=&sortColumn=sort_facility&sortDirection=asc
   ats: public_board
   board_token: ''
   enabled: true
@@ -7560,8 +7560,8 @@ companies:
   sector:
   - research
   detail_fetch_mode: matched_only
-  verification_status: replacement_route_github_pending
-  source_origin: verify_careers_autofix
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -7668,16 +7668,16 @@ companies:
   max_pages: 12
 - name: European Patent Office
   city: Munich
-  careers_url: https://www.epo.org/en/jobs
-  ats: auto
+  careers_url: https://jobs.epo.org/search/?createNewAlert=false&optionsFacetsDD_customfield1=&optionsFacetsDD_department=&q=
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 2
   sector:
   - international organisation
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -7760,16 +7760,16 @@ companies:
   max_pages: 12
 - name: NXP Semiconductors Munich
   city: Munich
-  careers_url: https://www.nxp.com/company/about-nxp/careers:CAREERS
-  ats: auto
+  careers_url: https://nxp.wd3.myworkdayjobs.com/careers
+  ats: workday
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - semiconductors
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -7819,7 +7819,7 @@ companies:
   city: Munich
   careers_url: https://jobs.lever.co/palantir
   ats: lever
-  board_token: 'palantir'
+  board_token: palantir
   enabled: true
   priority: 2
   sector:
@@ -7837,7 +7837,7 @@ companies:
   city: Munich
   careers_url: https://job-boards.greenhouse.io/databricks
   ats: greenhouse
-  board_token: 'databricks'
+  board_token: databricks
   enabled: true
   priority: 3
   sector:
@@ -8181,16 +8181,16 @@ companies:
   max_pages: 12
 - name: Gilead Sciences Munich
   city: Munich
-  careers_url: https://www.gilead.com/careers
-  ats: auto
+  careers_url: https://gilead.wd1.myworkdayjobs.com/gileadcareers
+  ats: workday
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - pharma
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_web_checked_scraper_pending_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -8219,16 +8219,16 @@ companies:
   max_pages: 12
 - name: Medigene
   city: Munich
-  careers_url: https://www.medigene.com/career/
-  ats: auto
+  careers_url: https://www.medigene.de/karriere/stellenangebote
+  ats: public_board
   board_token: ''
-  enabled: true
+  enabled: false
   priority: 3
   sector:
   - biotech
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: paused_insolvency_2026-12-02
+  source_origin: careers_review_2026-12-02
   expected_locations:
   - Munich
   - Muenchen
@@ -8682,7 +8682,241 @@ companies:
   - München
   source_seconds: 45
   max_pages: 25
-
+- name: Ramboll
+  city: Munich
+  careers_url: https://careers.smartrecruiters.com/Ramboll3
+  ats: smartrecruiters
+  board_token: Ramboll3
+  enabled: true
+  priority: 1
+  sector:
+  - energy and infrastructure engineering
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: AFRY
+  city: Munich
+  careers_url: https://careers.smartrecruiters.com/AFRY
+  ats: smartrecruiters
+  board_token: AFRY
+  enabled: true
+  priority: 1
+  sector:
+  - energy engineering consulting
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Wabtec (ANNAX)
+  city: Munich
+  careers_url: https://careers.smartrecruiters.com/Wabtec
+  ats: smartrecruiters
+  board_token: Wabtec
+  enabled: true
+  priority: 1
+  sector:
+  - rail and mobility
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+  - Brunnthal
+- name: Implement Consulting Group
+  city: Munich
+  careers_url: https://careers.smartrecruiters.com/ImplementConsultingGroup
+  ats: smartrecruiters
+  board_token: ImplementConsultingGroup
+  enabled: true
+  priority: 2
+  sector:
+  - management consulting
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Entelios
+  city: Munich
+  careers_url: https://entelios.jobs.personio.de/?language=de
+  ats: personio
+  board_token: entelios
+  enabled: true
+  priority: 1
+  sector:
+  - energy trading and renewables
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Hitzler Ingenieure
+  city: Munich
+  careers_url: https://hitzler.jobs.personio.de/?language=en
+  ats: personio
+  board_token: hitzler
+  enabled: true
+  priority: 2
+  sector:
+  - infrastructure project delivery
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: KB (KB1 engineering and project management)
+  city: Munich
+  careers_url: https://kb1.jobs.personio.de/?language=en
+  ats: personio
+  board_token: kb1
+  enabled: true
+  priority: 2
+  sector:
+  - infrastructure project delivery
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Laminar Projects
+  city: Munich
+  careers_url: https://jobs.lever.co/laminarprojects?location=Germany
+  ats: lever
+  board_token: laminarprojects
+  enabled: true
+  priority: 2
+  sector:
+  - infrastructure project delivery
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Novaspace
+  city: Munich
+  careers_url: https://jobs.lever.co/novaspace
+  ats: lever
+  board_token: novaspace
+  enabled: true
+  priority: 1
+  sector:
+  - aerospace
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Quantexa
+  city: Munich
+  careers_url: https://jobs.ashbyhq.com/quantexa
+  ats: ashby
+  board_token: quantexa
+  enabled: true
+  priority: 2
+  sector:
+  - enterprise software
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Applied Intuition
+  city: Munich
+  careers_url: https://jobs.ashbyhq.com/applied
+  ats: ashby
+  board_token: applied
+  enabled: true
+  priority: 2
+  sector:
+  - industrial software
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Capgemini Invent Germany
+  city: Munich
+  careers_url: https://job-boards.greenhouse.io/capgeminideutschlandgmbh
+  ats: greenhouse
+  board_token: capgeminideutschlandgmbh
+  enabled: true
+  priority: 2
+  sector:
+  - transformation
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
+- name: Siemens Digital Industries Software
+  city: Munich
+  careers_url: https://jobs.sw.siemens.com/jobs/?location=germany
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 2
+  sector:
+  - industrial software
+  detail_fetch_mode: matched_only
+  verification_status: new_board_web_checked_scraper_pending_2026-12-02
+  source_origin: munich_expansion_2026-12-02
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Ottobrunn
+  - Taufkirchen
 scrape_schedule:
   priority_1:
     weekdays:
