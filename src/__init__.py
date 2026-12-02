@@ -101,7 +101,12 @@ def observe(row):
                 response=fn(url,*args,**kwargs)
                 row['requests']+=1
                 if response.status_code>=400:
+                    row.setdefault('http_events',[]).append({'status':response.status_code,'url':str(url)})
                     row['issues'].append('HTTP '+str(response.status_code)+' '+str(url))
+                else:
+                    for issue in list(row['issues']):
+                        if issue.startswith('HTTP ') and issue.endswith(' '+str(url)):
+                            row['issues'].remove(issue)
                 return response
             except requests.RequestException as exc:
                 row['requests']+=1
@@ -124,14 +129,17 @@ def new_row(company):
 def finish(row,error=None):
     stats=row.get('pagination') or {}
     completion=stats.get('completion','')
-    complete={'reported_total_reached','empty_page','all_pages_fetched','single_feed_complete'}
+    complete={'reported_total_reached','empty_page','all_pages_fetched','single_feed_complete','empty_feed_confirmed'}
     if completion and completion not in complete:
         row['issues'].append('Incomplete pagination: '+completion)
+    if row.get('source_quality') and not row['source_quality'].get('pagination_complete') and completion in complete:
+        row['issues'].append('Pagination count mismatch: extracted candidates do not match advertised total')
     if row.get('funnel_balanced') is False:
         row['issues'].append('Candidate funnel accounting is unbalanced')
     row['issues']=list(dict.fromkeys(row['issues']))
     if error:row['status']='ERROR';row['issues'].append(str(error)[:300])
     elif row['raw_candidates'] and row.get('title_unresolved',0)>=row['raw_candidates']:row['status']='EXTRACTION_INCOMPLETE'
+    elif not row['raw_candidates'] and row.get('source_quality',{}).get('empty_confirmed') and not row.get('runtime_budget',{}).get('expired'):row['status']='EMPTY_CONFIRMED'
     elif row['issues']:row['status']='PARTIAL_OR_WARNING' if row['raw_candidates'] else 'FAILED_OR_BLOCKED'
     elif not row['raw_candidates']:row['status']='EMPTY_UNVERIFIED'
     elif row.get('title_unresolved',0) or row.get('location_unconfirmed',0):row['status']='PARTIAL_OR_WARNING'
@@ -139,6 +147,7 @@ def finish(row,error=None):
     else:row['status']='NO_MATCHES_IN_EXTRACTED_RESULTS'
     text=(' '.join(row['issues'])+' '+str(stats.get('completion',''))).lower()
     if row.get('runtime_budget',{}).get('expired'):category,action='SOURCE_TIME_BUDGET_EXHAUSTED','Source deadline reached. Partial candidates retained; remaining details skipped. Coverage is incomplete.'
+    elif row['status']=='EMPTY_CONFIRMED':category,action='EMPTY_CONFIRMED','Valid public feed explicitly reports zero results for the queried scope.'
     elif row.get('title_unresolved',0):category,action='UNRESOLVED_JOB_TITLES','Some job titles could not be extracted. These are extraction gaps, not rejected job preferences. Review unresolved URL examples.'
     elif row.get('location_unconfirmed',0):category,action='LOCATION_NEEDS_REVIEW','Title/date survivors have unconfirmed locations. Unconfirmed locations are excluded from the board. Counts remain available for diagnostics.'
     elif '429' in text:category,action='RATE_LIMITED','Reduce repeated requests; respect rate limits. Do not bypass blocks.'
@@ -154,6 +163,7 @@ def finish(row,error=None):
     elif 'budget exhausted' in text:category,action='BROWSER_BUDGET_EXHAUSTED','Browser fallback was skipped; extraction coverage unverified.'
     elif 'headless' in text or 'browser' in text:category,action='BROWSER_ERROR','Review browser navigation/rendering warning.'
     elif error:category,action='EXTRACTION_ERROR','Inspect exception and source response.'
+    elif row['status']=='EMPTY_CONFIRMED':category,action='EMPTY_CONFIRMED','Valid public feed explicitly reports zero results for the queried scope.'
     elif not row['raw_candidates']:category,action='EMPTY_UNVERIFIED','No extracted vacancies; source coverage needs verification.'
     elif row.get('unverified_candidates',0):category,action='LINK_EXTRACTION_UNVERIFIED','Candidates include HTML links; extraction is not certified complete.'
     elif row['eligible']:category,action='MATCHES_FOUND','Matches extracted; completeness still unverified.'
@@ -165,7 +175,7 @@ def save_report(rows,path):
     path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
     from collections import Counter
     summary = dict(source_statuses=dict(Counter(r['status'] for r in rows)), regions=dict(Counter(r.get('source_region', 'unknown') for r in rows)), eligible=sum(r.get('eligible', 0) for r in rows), location_review=sum(r.get('location_unconfirmed', 0) for r in rows), **{k:sum(r.get(k,0) for r in rows) for k in ('unknown_dates','missing_descriptions','short_descriptions')})
-    path.write_text(json.dumps({'summary':summary,'generated_at':datetime.now(timezone.utc).isoformat(),'scope':'This reports extracted candidates, not proof that every vacancy was retrieved. Empty is not a certified no-vacancy result. Eligible is before tracker deduplication.','companies':rows},indent=2),encoding='utf-8')
+    path.write_text(json.dumps({'summary':summary,'generated_at':datetime.now(timezone.utc).isoformat(),'scope':'Coverage applies to the reported query scope. EMPTY_CONFIRMED requires explicit feed evidence; EMPTY_UNVERIFIED does not prove zero vacancies. Eligible is before tracker deduplication.','companies':rows},indent=2),encoding='utf-8')
 
 def append_to_page(rows,path):
     path=Path(path)
@@ -187,7 +197,7 @@ def append_to_page(rows,path):
         samples=html.escape('; '.join(row.get('title_rejected_samples',[])))
         details += '<br>Rejected-title examples: '+samples if samples else ''
         body.append('<tr>'+cells+'<td><details><summary>View diagnostics</summary><div>'+details+'</div></details></td></tr>')
-    section='<h2>Scraper health</h2><p>Empty does not prove no vacancies. Eligible counts precede tracker deduplication. Link candidates may be unverified. Unresolved titles are extraction gaps, not title-filter rejections. Warnings include detail-page requests.</p><div class="scroll-wrap"><table><thead><tr>'+headers+'<th>Issues</th></tr></thead><tbody>'+''.join(body)+'</tbody></table></div>'
+    section='<h2>Scraper health</h2><p>EMPTY_CONFIRMED refers to the verified feed/query scope; other empty results are unverified. Eligible counts precede tracker deduplication. Link candidates may be unverified. Unresolved titles are extraction gaps, not title-filter rejections. Warnings include detail-page requests.</p><div class="scroll-wrap"><table><thead><tr>'+headers+'<th>Issues</th></tr></thead><tbody>'+''.join(body)+'</tbody></table></div>'
     from collections import Counter
     statuses=Counter(row.get('status','UNKNOWN') for row in rows)
     badges=''.join('<span>'+html.escape(status.replace('_',' ').title())+': '+str(count)+'</span>' for status,count in sorted(statuses.items()))
@@ -239,13 +249,26 @@ def walk(value):
         for child in value:yield from walk(child)
 
 def location(value):
-    if isinstance(value,list):return '; '.join(filter(None,(location(v) for v in value)))
-    if isinstance(value,str):return value
+    """Normalize only explicitly supplied location fields; preserve separate workplaces."""
+    if isinstance(value,list):
+        return '; '.join(dict.fromkeys(part for x in value for part in location(x).split('; ') if part))
+    if isinstance(value,str):return clean_label(value)
     if not isinstance(value,dict):return ''
-    address=value.get('address',value)
-    if isinstance(address,str):return address
-    if not isinstance(address,dict):return ''
-    return ', '.join(str(address[k]) for k in ('addressLocality','addressRegion','addressCountry') if isinstance(address.get(k),str))
+    if value.get('address'):
+        result=location(value['address'])
+        if result:return result
+    parts=[]
+    for alternatives in (('addressLocality','city','locality','municipality'),('addressRegion','region','state'),('postalCode','zipCode'),('addressCountry','country','countryCode')):
+        raw=next((value[k] for k in alternatives if value.get(k)),None)
+        if isinstance(raw,dict):raw=raw.get('name') or raw.get('code') or raw.get('value')
+        if isinstance(raw,str) and raw.strip():parts.append(clean_label(raw))
+    if parts:return ', '.join(dict.fromkeys(parts))
+    for key in ('location_str','location','locationName','name','label','displayName'):
+        if isinstance(value.get(key),(str,dict,list)):
+            text=location(value[key])
+            if text:return text
+    return ''
+
 
 NAV = re.compile(r'^(?:zum hauptinhalt springen|zum inhalt springen|skip to (?:main )?content|contact(?: us)?|kontakt|faqs?(?:.*)?|support|help(?:.*)?|review accommodations.*|privacy.*|datenschutz.*|impressum|legal(?: notice| information| disclaimer)?|cookie.*|sign in|log in|register|search(?: jobs)?|all jobs|view all jobs|careers|karriere|jobs|stellenangebote|open positions|job alerts?|talent community|benefits|our culture|about us|locations|saved jobs|actions|to the vacancies|apply unsolicited now|bewerberlogin|candidate login|my applications)$',re.I)
 APPLY = re.compile(r'^(?:apply(?: now| here| for this job)?|bewerben|jetzt bewerben|direkt bewerben|mehr erfahren|learn more|read more|details|view job|view details|job details|view|hier|here|to the complete job advertisement|zur stellenanzeige|zur stellenausschreibung|zur bewerbung|zur online bewerbung)$',re.I)
@@ -291,7 +314,7 @@ def anchor_label(anchor):
 
 def usable_title(title):
     title = clean_label(title)
-    return bool(3<=len(title)<=200 and not NAV.fullmatch(title) and not APPLY.fullmatch(title))
+    return bool(3<=len(title)<=200 and not NAV.fullmatch(title) and not APPLY.fullmatch(title) and not re.fullmatch(r'(?:\d+|[-–—]+|job openings?|job search|job opportunities|open vacancies|all vacancies|aktuelle stellenangebote|offene stellen|stellen suchen|stellenbörse|jobbörse|error|page not found|access denied|loading[. ]*)',title,re.I))
 
 def resolve_job_url(base, target):
     """Resolve observed links, including Google's app-root-relative results links."""
@@ -348,7 +371,7 @@ def card_title(anchor):
     # Recover a nearby title only from a small card, not the whole job board.
     for parent in list(anchor.parents)[:3]:
         if parent.name in ('body','html','nav','footer','header'):break
-        headings=parent.select('h2,h3,h4,h5,h6,[itemprop="title"],.job-title,.position-title,[data-ph-at-id="job-link"],.jobTitle')
+        headings=parent.select('h2,h3,h4,h5,h6,[itemprop="title"],.job-title,.position-title,[data-ph-at-id="job-link"],.jobTitle,[data-testid="job-title"],[data-automation-id="jobTitle"]')
         valid=list(dict.fromkeys(clean_label(h.get_text(' ',strip=True)) for h in headings if usable_title(h.get_text(' ',strip=True))))
         if len(valid)==1:return valid[0],parent
         if len(valid)>1:break
@@ -370,8 +393,10 @@ def html_jobs(html,url):
         detail=bool((parsed.hostname=='join.com' and re.search(r'/companies/[^/]+/\d+[-/]',parsed.path)) or DETAIL.search(parsed.path) or re.search(r'/(?:stellen|stelle|jobangebot|stellenanzeige|job-posting)/[^/]+|[-/]j\d+\.html$',parsed.path,re.I) or any(k.lower() in ('jobid','job_id','postingid','positionid','jobofferid','career_job_req_id') for k in query))
         if not detail:continue
         card=None;method='html_link_unverified'
-        if APPLY.fullmatch(title) or not title:
-            title,card=card_title(a);method='html_card_unverified'
+        if not usable_title(title) or not (ROLE.search(title) or sustainability_family(title)):
+            recovered,card=card_title(a);method='html_card_unverified'
+            if recovered:title=recovered
+            elif not usable_title(title):title=''
             if not title:
                 jobs.append(dict(title='',location='',url=target,description='',posted_date='',_extraction='detail_link_unverified',_needs_title=True));continue
         if not usable_title(title):continue
@@ -393,19 +418,26 @@ def html_jobs(html,url):
 
 def detail_title(html):
     soup=BeautifulSoup(html,'html.parser')
-    for tag in soup(['nav','footer','header','script','style']):tag.decompose()
-    heading=soup.select_one('h1,[itemprop="title"]')
-    title=heading.get_text(' ',strip=True) if heading else ''
-    # H1 fallback requires role evidence; generic page headings are not titles.
-    return title if usable_title(title) and (ROLE.search(title) or sustainability_family(title)) else ''
+    for tag in soup(['nav','footer','header','script','style','aside']):tag.decompose()
+    # Explicit title metadata and job-specific selectors take precedence over H1.
+    candidates=[]
+    for node in soup.select('[itemprop="title"],[data-testid="job-title"],[data-automation-id="jobPostingHeader"],h1.job-title,h1.jobTitle,meta[property="og:title"],meta[name="twitter:title"]'):
+        title=clean_label(node.get('content') or node.get_text(' ',strip=True))
+        if usable_title(title) and (ROLE.search(title) or sustainability_family(title)):candidates.append(title)
+    if candidates:return candidates[0]
+    for node in soup.select('main h1,article h1,h1'):
+        title=clean_label(node.get_text(' ',strip=True))
+        if usable_title(title) and (ROLE.search(title) or sustainability_family(title)):return title
+    return ''
+
 
 def ashby_jobs(data):
     if not isinstance(data,dict) or not isinstance(data.get('jobs'),list):raise ValueError('Ashby jobs response shape invalid')
     jobs=[]
     for j in data['jobs']:
         if j.get('isListed') is False or not j.get('title') or not j.get('jobUrl'):continue
-        loc=[j.get('location','')]+[x.get('location','') for x in j.get('secondaryLocations',[]) if isinstance(x,dict)]
-        jobs.append(dict(title=j['title'],location='; '.join(filter(None,loc)),url=j['jobUrl'],description=j.get('descriptionPlain') or description_text(j.get('descriptionHtml')),posted_date=j.get('publishedAt') or '',_date_raw=j.get('publishedAt') or '',_date_field='publishedAt',_date_kind='publication',_date_source=j['jobUrl'],_extraction='ashby_api'))
+        loc=location([j.get('location'),j.get('secondaryLocations')])
+        jobs.append(dict(title=j['title'],location=loc,url=j['jobUrl'],description=j.get('descriptionPlain') or description_text(j.get('descriptionHtml')),posted_date=j.get('publishedAt') or '',_date_raw=j.get('publishedAt') or '',_date_field='publishedAt',_date_kind='publication',_date_source=j['jobUrl'],_extraction='ashby_api'))
     return dedupe(jobs)
 '''
 
@@ -458,7 +490,7 @@ from src.scrapers import scrape_company, fetch_job_details, reset_headless_budge
 from src.diagnostics import source_budget
 from src.matching import title_decision, location_decision, related_role_candidate, role_decision, background_decision
 from src.matching import filter_recent_jobs, parse_posted, date_decision, publication_date, usable_description
-from src.extraction import usable_title, dedupe, is_vacancy_url
+from src.extraction import usable_title, dedupe, is_vacancy_url, location as normalize_location
 from src.tracker import update_tracker
 from src.sustainability import MATCH_TYPE, family_for
 from src.website import generate as generate_html
@@ -541,12 +573,13 @@ def scrape_all_any_city(companies,cv_profile,schedule=None):
                 extracted=budget.call(scrape_company,company,default=None,phase='listing')
                 if extracted is None:extracted=budget.candidates
                 budget.remember(extracted)
-                row['source_quality']=quality(extracted, expected_locations=company.get('expected_locations'))
                 row['verification_status']=company.get('verification_status','unknown')
                 row['source_region']=source_city
                 valid=[j for j in extracted if is_vacancy_url(j.get('url',''))]
                 row['non_job_links_removed']=len(extracted)-len(valid)
-                raw=dedupe(valid);row['duplicate_candidates_removed']=len(valid)-len(raw);row['raw_candidates']=len(raw)
+                raw=dedupe(valid)
+                for candidate in raw:candidate['location']=normalize_location(candidate.get('location'))
+                row['duplicate_candidates_removed']=len(valid)-len(raw);row['raw_candidates']=len(raw)
                 row['pagination']=getattr(extracted,'pagination',None) or next((j['_pagination'] for j in raw if j.get('_pagination')), {})
                 row['title_recovered']=0;row['title_unresolved']=0;recovery_budget=60
                 for candidate in raw:
@@ -554,6 +587,8 @@ def scrape_all_any_city(companies,cv_profile,schedule=None):
                     if recovery_budget<=0:row['title_unresolved']+=1;continue
                     recovery_budget-=1
                     details,_=cached_details(candidate.get('_detail_api_url') or candidate.get('url',''),row)
+                    if not usable_title(details.get('title','')) and candidate.get('_detail_api_url') and candidate.get('url') and not detail_access_blocked(candidate['_detail_api_url']):
+                        details,_=cached_details(candidate['url'],row)
                     if usable_title(details.get('title','')):
                         candidate['title']=details['title'];enrich(candidate,details,source_city);candidate.pop('_needs_title',None);row['title_recovered']+=1
                     else:row['title_unresolved']+=1
@@ -621,6 +656,7 @@ def scrape_all_any_city(companies,cv_profile,schedule=None):
                         continue
                     job['company']=company['name'];job['city']=loc.get('city') or 'Munich';job.pop('matched_city',None);confirmed.append(job)
                 counts['location_confirmed']+=len(confirmed)
+                row['source_quality']=quality(raw,pagination=row['pagination'],expected_locations=company.get('expected_locations'))
                 row['eligible']=len(confirmed)
                 row['sustainability_eligible']=sum(j['match_type']==MATCH_TYPE for j in confirmed)
                 row['unknown_dates']=sum(publication_date(j) is None for j in confirmed)
@@ -651,7 +687,11 @@ def run():
     if names:companies=[c for c in companies if c['name'].casefold() in names]
     logger.info('Run mode: %s; configured companies: %d',os.getenv('SCRAPE_TIER','all'),len(companies))
     jobs,counts,reports=scrape_all_any_city(companies,profile,configuration.get('scrape_schedule'))
-    if not reports or not any(row.get('raw_candidates',0)>row.get('extraction_unresolved',0) for row in reports) or all(row['status'] in ('ERROR','FAILED_OR_BLOCKED','EMPTY_UNVERIFIED','EXTRACTION_INCOMPLETE') for row in reports):
+    if os.getenv('SCRAPE_HEALTH_ONLY')=='1':
+        logger.info('Health-only run: reports and review CSV updated; workbook and website not modified. Counts: %s',counts);return
+    if reports and all(row['status']=='EMPTY_CONFIRMED' for row in reports):
+        logger.info('All selected feeds explicitly empty; existing tracker and webpage retained.');return
+    if not reports or not any(row.get('raw_candidates',0)>row.get('extraction_unresolved',0) for row in reports) or all(row['status'] in ('ERROR','FAILED_OR_BLOCKED','EMPTY_UNVERIFIED','EXTRACTION_INCOMPLETE','EMPTY_CONFIRMED') for row in reports):
         raise RuntimeError('No usable source results; existing tracker and webpage retained.')
     summary=update_tracker(TRACKER_FILE,jobs,related_roles_enabled=(profile.get('related_roles') or {}).get('enabled') is True)
     generate_html();append_to_page(reports,ROOT/'docs/index.html')
@@ -894,7 +934,8 @@ OUTSIDE_LOCATION=re.compile(r'\b(?:berlin|hamburg|frankfurt|stuttgart|dresden|le
 
 def location_decision(job, source_city="Munich"):
     # Only explicit vacancy location fields, never corporate/footer/body mentions.
-    evidence=str(job.get('location') or '').strip()
+    from src.extraction import location as normalize_location
+    evidence=normalize_location(job.get('location')).strip()
     if source_city != 'Munich':
         return dict(status='outside', reason='source_outside_munich', evidence=evidence, source='vacancy_location')
     if UAE_EXCLUSION.search(evidence) and not find_matching_city(evidence):
@@ -947,6 +988,8 @@ ALL_APPROVED_CITIES = list(CITY_KEYWORDS.keys())  # Munich, Zurich, Basel, Bern,
 
 def find_matching_city(location, candidate_cities=None):
     if not location or EXCLUDED_LOCATION.search(location):
+        return None
+    if re.search(r'\btaufkirchen\b',location,re.I) and re.search(r'\b(?:vils|erding|mühldorf|muehldorf)\b',location,re.I) and not any(contains(location,x) for x in MUNICH_LABELS):
         return None
     if candidate_cities is not None and 'Munich' not in candidate_cities:
         return None
@@ -1386,7 +1429,7 @@ def scrape_amazon(name,url,get,max_pages=100,seconds=150):
         page=data['jobs'];pages+=1
         if isinstance(data.get('hits'),int):total=data['hits']
         if not page:
-            reason='empty_page' if total is None or len(jobs)>=total else 'early_empty_page';break
+            reason='reported_total_reached' if total is not None and len(jobs)==total else 'empty_page_unverified' if total is None else 'early_empty_page';break
         added=0
         for item in page:
             target=item.get('job_path') or item.get('url') or ''
@@ -1401,15 +1444,13 @@ def scrape_amazon(name,url,get,max_pages=100,seconds=150):
         if not added:reason='repeated_or_unreadable_page';break
         checkpoint(jobs)
         offset+=len(page)
-        if total is not None and len(jobs)>=total:reason='reported_total_reached';break
+        if total is not None and len(jobs)>=total:reason='reported_total_reached' if len(jobs)==total else 'count_mismatch';break
     if pages>=max_pages:reason='page_limit'
     elif time.monotonic()-began>=seconds:reason='time_limit'
     if reason not in ('empty_page','reported_total_reached'):logger.warning('Amazon incomplete pagination: %s; retained %s',reason,len(jobs))
-    if not jobs:
-
+    if not jobs and reason!='reported_total_reached' and not detail_access_blocked(endpoint):
         return scrape_html_board(name,url,get)
-    for j in jobs:j['_pagination']={'reader':'amazon_public_search','pages':pages,'advertised_total':total,'unique_candidates':len(jobs),'completion':reason}
-    return jobs
+    return SourceResult(jobs,{'reader':'amazon_public_search','pages':pages,'advertised_total':total,'unique_candidates':len(jobs),'completion':reason})
 
 
 # ========================================================================
@@ -1594,28 +1635,18 @@ def json_records(data,url,collection=False,depth=0):
         if collection and not target and urlparse(url).hostname in ('jobs.infineon.com','jobs.siemens.com','www.jobs.siemens.com') and data.get('id'):
             ident=str(data['id'])
             if re.fullmatch(r'\d+',ident):target=urljoin(url,'/careers/job/'+ident)
-        if isinstance(title,str) and usable_title(clean_label(title)) and isinstance(target,str):
+        if isinstance(target,str) and (isinstance(title,str) and usable_title(clean_label(title)) or collection):
             target=resolve_job_url(url,target)
             if job_url(target) and (collection or data.get('jobId') or data.get('jobSeqNo')):
                 locations=[]
-                for key in ('location','locations','multi_location','multi_location_array'):
-                    val=data.get(key)
-                    if isinstance(val,str):locations.append(val)
-                    elif isinstance(val,dict):
-                        text=structured_location(val) or ', '.join(str(val[k]) for k in ('city','state','country') if isinstance(val.get(k),str))
-                        if text:locations.append(text)
-                    elif isinstance(val,list):
-                        for loc in val:
-                            if isinstance(loc,str):locations.append(loc)
-                            elif isinstance(loc,dict):
-                                text=loc.get('location') or ', '.join(str(loc[k]) for k in ('city','state','country') if isinstance(loc.get(k),str))
-                                if isinstance(text,str) and text:locations.append(text)
-                if not locations:
-                    locations=[', '.join(str(data[k]) for k in ('city','state','country') if isinstance(data.get(k),str))]
+                for key in ('location','locations','multi_location','multi_location_array','additionalLocations','secondaryLocations','jobLocation'):
+                    val=structured_location(data.get(key))
+                    if val:locations.append(val)
+                if not locations:locations=[structured_location({k:data.get(k) for k in ('city','state','country')})]
                 # No update timestamp, first-seen date or epoch guess is used as a posting date.
                 date_field=next((k for k in ('datePosted','publishedAt','postedDate','postingDate') if isinstance(data.get(k),str)), '')
                 date=data.get(date_field,'')
-                out.append(dict(title=clean_label(title),location='; '.join(dict.fromkeys(filter(None,locations))),url=target,
+                out.append(dict(title=clean_label(title) if isinstance(title,str) and usable_title(title) else '',_needs_title=not (isinstance(title,str) and usable_title(title)),location='; '.join(dict.fromkeys(filter(None,locations))),url=target,
                                 description=description_text(data.get('description') or data.get('jobDescription') or ''),posted_date=date,_date_raw=date,_date_field=date_field or 'none',_date_kind='publication',_date_source=url,_extraction='public_embedded_jobs'))
         for key,value in data.items():
             if isinstance(value,(dict,list)):
@@ -1658,7 +1689,7 @@ def coverage_cards(html, url):
     """
     host=urlparse(url).hostname or ''
     egym_hosts = ('egym.com', 'www.egym.com', 'us.egym.com')
-    if host not in ('jobs.siemens.com','jobs.siemens-energy.com','www.yoummday.com','yoummday.com','jobs.infineon.com', *egym_hosts):
+    if host not in ('jobs.siemens.com','jobs.siemens-energy.com','jobs.omterra.com','www.yoummday.com','yoummday.com','jobs.infineon.com', *egym_hosts):
         return []
     soup=BeautifulSoup(html,'html.parser');jobs=[]
     for anchor in soup.select('a[href]'):
@@ -1666,7 +1697,7 @@ def coverage_cards(html, url):
         egym_target = (host in egym_hosts and parsed.hostname in egym_hosts
                        and parsed.scheme == 'https' and parsed.path.rstrip('/') in ('/int/jobs', '/en-us/jobs'))
         if parsed.hostname != host and not egym_target:continue
-        is_avature=host.startswith('jobs.siemens') and bool(re.search(r'/JobDetail/(?:[^/?]+/)?\d+(?:/|$)',parsed.path,re.I))
+        is_avature=(host.startswith('jobs.siemens') or host=='jobs.omterra.com') and bool(re.search(r'/(?:JobDetail|FolderDetail)/(?:[^/?]+/)?\d+(?:/|$)',parsed.path,re.I))
         jid = parse_qs(parsed.query).get('ashby_jid', [''])[0]
         is_embed = ((host in ('www.yoummday.com', 'yoummday.com') and bool(jid))
                     or (egym_target and bool(re.fullmatch(r'[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', jid, re.I))))
@@ -1679,7 +1710,7 @@ def coverage_cards(html, url):
         card=anchor
         for parent in list(anchor.parents)[:5]:
             if parent.name in ('body','html','main'):break
-            targets={urljoin(url,a['href']) for a in parent.select('a[href]') if re.search(r'/JobDetail/',a['href'],re.I) or 'ashby_jid=' in a['href']}
+            targets={urljoin(url,a['href']) for a in parent.select('a[href]') if re.search(r'/(?:JobDetail|FolderDetail)/',a['href'],re.I) or 'ashby_jid=' in a['href']}
             if len(targets)>1:break
             if targets:card=parent
         location=''
@@ -1734,7 +1765,7 @@ def next_public_control(context):
                 if ':has-text(' in selector:
                     label=clean_label(item.inner_text())
                     if not re.fullmatch(r'(?:Load more|Show more jobs|Mehr Stellen|Mehr Jobs anzeigen|Mehr laden|Mehr anzeigen|Weitere Stellen anzeigen|Next(?: page)?|Weiter|Nächste(?: Seite)?)(?:\s*[>»›→]+)?',label,re.I):continue
-                if item.is_visible() and item.is_enabled() and item.get_attribute('aria-disabled')!='true' and item.get_attribute('disabled') is None:
+                if item.is_visible() and item.is_enabled() and item.get_attribute('aria-disabled')!='true' and item.get_attribute('disabled') is None and not re.search(r'\bdisabled\b',item.get_attribute('class') or ''):
                     return item
         except Exception:continue
     return None
@@ -2009,25 +2040,37 @@ def extract_page(html,url):
     return checkpoint([j for j in combined if is_vacancy_url(j.get('url',''))])
 
 
-def next_link(html,url):
-    numeric=[]
-    parsed_url=urlparse(url)
-    offset_key={'jobs.siemens-energy.com':'folderOffset','www.edag.com':'tx_successfactors_view[currentPage]'}.get(parsed_url.hostname,'startrow')
-    raw_offset=parse_qs(parsed_url.query).get(offset_key,["1" if parsed_url.hostname=="www.edag.com" else "0"])[0]
-    current_offset=int(raw_offset) if raw_offset.isdigit() else 0
+def advertised_total(html):
     soup=BeautifulSoup(html,'html.parser')
-    for a in soup.find_all('a',href=True):
-        rel=a.get('rel',[]);label=clean_label(a.get('aria-label') or a.get('title') or a.get_text(' ',strip=True))
-        if 'disabled' in a.get('class',[]) or a.get('aria-disabled')=='true':continue
-        if 'next' in rel or re.fullmatch(r'(?:(?:(?:go to )?next(?: page)?|nächste(?: seite)?|naechste(?: seite)?|weiter)(?:\s*(?:>>|»|›|→))?|›|»|>)',label,re.I):
-            target=urljoin(url,a['href'])
-            if urlparse(target).hostname==urlparse(url).hostname and urlparse(target).scheme in ('http','https') and not a['href'].startswith(('#','javascript:')):return target
+    for tag in soup.select('nav,footer,header,script,style,template'):tag.decompose()
+    text=soup.get_text(' ',strip=True)
+    patterns=(r'\b\d+\s*[-–]\s*\d+\s+(?:of|von)\s+([\d., ]+)\s+(?:results|Ergebnisse|jobs|Stellen)\b',
+              r'\b(?:showing|displaying|anzeige)\s+\d+\s*(?:[-–]|to|bis)\s*\d+\s+(?:of|von)\s+([\d., ]+)\b',
+              r'\b([\d.,]+)\s+(?:jobs found|results found|stellen gefunden|ergebnisse gefunden)\b')
+    totals=set()
+    for pattern in patterns:
+        for value in re.findall(pattern,text,re.I):
+            digits=re.sub(r'[^0-9]','',value)
+            if digits:totals.add(int(digits))
+    return next(iter(totals)) if len(totals)==1 else None
+
+def next_link(html,url):
+    soup=BeautifulSoup(html,'html.parser'); parsed_url=urlparse(url); numeric=[]
+    keys=('startrow','folderOffset','jobOffset','offset','page','pageNumber','currentPage','from','start','tx_successfactors_view[currentPage]')
+    query0=parse_qs(parsed_url.query)
     for a in soup.select('a[href]'):
-        if a.get('aria-disabled')=='true' or 'disabled' in a.get('class',[]):continue
-        target=urljoin(url,a['href']);parsed=urlparse(target);query=parse_qs(parsed.query)
-        if parsed.hostname!=parsed_url.hostname or parsed.path.rstrip('/').casefold()!=parsed_url.path.rstrip('/').casefold():continue
-        value=query.get(offset_key,[''])[0]
-        if value.isdigit() and int(value)>current_offset:numeric.append((int(value),target))
+        if a.get('aria-disabled')=='true' or 'disabled' in a.get('class',[]) or a.find_parent(class_=re.compile(r'(^|\s)disabled(\s|$)')):continue
+        href=a['href'];target=urljoin(url,href);p=urlparse(target)
+        if href.startswith(('#','javascript:')) or p.scheme not in ('http','https') or p.hostname!=parsed_url.hostname or target==url:continue
+        label=clean_label(a.get('aria-label') or a.get('title') or a.get_text(' ',strip=True))
+        if 'next' in a.get('rel',[]) or re.fullmatch(r'(?:(?:go to )?next(?: page)?|nächste(?: seite)?|naechste(?: seite)?|weiter)(?:\s*[»›>→]+)?|[›»>]',label,re.I):return target
+        if p.path.rstrip('/').casefold()!=parsed_url.path.rstrip('/').casefold():continue
+        query=parse_qs(p.query)
+        # Numeric pagination may not change active search/filter parameters.
+        if {k:v for k,v in query.items() if k not in keys}!={k:v for k,v in query0.items() if k not in keys}:continue
+        for key in keys:
+            value=query.get(key,[''])[0];old=query0.get(key,['1' if key.lower() in ('page','pagenumber','currentpage','tx_successfactors_view[currentPage]'.lower()) else '0'])[0]
+            if value.isdigit() and old.isdigit() and int(value)>int(old):numeric.append((int(value)-int(old),target))
     return min(numeric)[1] if numeric else None
 
 
@@ -2039,7 +2082,7 @@ def _tag(jobs,stats):
 def scrape_html_board(name,url,get,max_pages=MAX_PAGES,seconds=SOURCE_SECONDS):
     """Follow actual public Next links; browser handles JS buttons if needed."""
     max_pages=page_limit(max_pages)
-    started=time.monotonic();current=url;seen=set();jobs=[];cookies={};pages=0;reason='no_next_link_unverified';form_submitted=False;response=None
+    started=time.monotonic();current=url;seen=set();jobs=[];cookies={};pages=0;reason='no_next_link_unverified';form_submitted=False;response=None;total=None;totals=set()
     while current and pages<max_pages and time.monotonic()-started<seconds:
         if current in seen:reason='repeated_url';break
         seen.add(current)
@@ -2048,12 +2091,17 @@ def scrape_html_board(name,url,get,max_pages=MAX_PAGES,seconds=SOURCE_SECONDS):
         try:cookies.update(response.cookies.get_dict())
         except (AttributeError,TypeError):pass
         page_url=response.url or current;page_jobs=extract_page(response.text,page_url);pages+=1
+        observed=advertised_total(response.text)
+        if observed is not None:totals.add(observed)
+        total=next(iter(totals)) if len(totals)==1 else None
         before=len(jobs);jobs=dedupe(jobs+page_jobs);checkpoint(jobs)
         if pages>1 and page_jobs and len(jobs)==before:reason='repeated_jobs';break
         if pages>1 and not page_jobs:
             reason='empty_page_unverified';break
         current=next_link(response.text,page_url)
-        if urlparse(page_url).hostname=='jobs.siemens-energy.com':
+        if total is not None and total>0 and len(jobs)==total and not current:
+            reason='reported_total_reached';break
+        if urlparse(page_url).hostname in ('jobs.siemens-energy.com','jobs.omterra.com'):
             text=BeautifulSoup(response.text,'html.parser').get_text(' ',strip=True)
             advertised=re.search(r'\b(\d+)\s*[-–]\s*(\d+)\s+(?:von|of)\s+(\d+)\s+(?:results|Ergebnisse)\b',text,re.I)
             if advertised and not current:
@@ -2074,7 +2122,7 @@ def scrape_html_board(name,url,get,max_pages=MAX_PAGES,seconds=SOURCE_SECONDS):
                     if candidate not in seen:current=candidate
                 elif method=='post':
 
-                    posted=requests.post(action,data=fields,cookies=cookies,headers=HEADERS,timeout=request_timeout(20))
+                    posted=_request('post',action,retry_read=False,data=fields,cookies=cookies,headers=HEADERS,timeout=request_timeout(20))
                     if posted.status_code>=400:
                         logger.warning('IABG public search form HTTP %s',posted.status_code)
                     else:
@@ -2106,14 +2154,17 @@ def scrape_html_board(name,url,get,max_pages=MAX_PAGES,seconds=SOURCE_SECONDS):
             current=page_url.replace('/de/de/','/global/en/',1)
     if current and pages>=max_pages:reason='page_limit'
     elif current and time.monotonic()-started>=seconds:reason='time_limit'
-    stats={'reader':'public_html','pages':pages,'unique_candidates':len(jobs),'completion':reason}
+    stats={'reader':'public_html','pages':pages,'unique_candidates':len(jobs),'completion':reason,'advertised_total':total,'observed_totals':sorted(totals)}
     # Browser gets a separate bounded allowance, not the exhausted global fallback budget.
     # No login, stealth, certificate disabling or CAPTCHA handling is attempted.
     blocked_status=getattr(get,'last_status',lambda u:None)(url)
-    if reason in ('no_next_link_unverified','request_failed') and blocked_status not in (401,403,404,410,429) and getattr(get,'last_status',lambda u:None)(current or url) not in (401,403,404,410,429):
+    if reason in ('no_next_link_unverified','request_failed','repeated_jobs','empty_page_unverified') and not detail_access_blocked(page_url if pages else url) and blocked_status not in (401,403,404,410,429) and getattr(get,'last_status',lambda u:None)(current or url) not in (401,403,404,410,429):
         remaining=current_budget().remaining() if current_budget() else BROWSER_SECONDS
-        rendered,render_stats=browse_public_board(name,page_url if pages else url,seconds=min(BROWSER_SECONDS,remaining))
+        rendered,render_stats=browse_public_board(name,url,seconds=min(BROWSER_SECONDS,remaining))
         jobs=dedupe(jobs+rendered);stats['browser']=render_stats;stats['unique_candidates']=len(jobs)
+        bt=render_stats.get('advertised_total')
+        if render_stats.get('completion')=='reported_total_reached' and bt is not None and len(jobs)==bt:
+            reason='reported_total_reached';stats.update(completion=reason,advertised_total=bt)
     if reason not in ('no_next_link_unverified','reported_total_reached'):logger.warning('Board pagination %s: %s; retained %s candidates',name,reason,len(jobs))
     if reason!='reported_total_reached':logger.warning('Board coverage unverified for %s: %s',name,json.dumps(stats))
     return SourceResult(jobs,stats)
@@ -2122,26 +2173,34 @@ def scrape_html_board(name,url,get,max_pages=MAX_PAGES,seconds=SOURCE_SECONDS):
 def browse_public_board(name,url,seconds=BROWSER_SECONDS):
     started=time.monotonic();jobs=[];pages=0;reason='no_next_control_unverified';browser=None;search_submitted=False
     if seconds<=0:return [],{'pages':0,'completion':'source_budget_exhausted','unique_candidates':0}
+    if detail_access_blocked(url):return [],{'pages':0,'completion':'access_or_rate_limit'}
+    total=None;totals=set();blocked=[]
     try:
         from playwright.sync_api import sync_playwright
         with sync_playwright() as pw:
             browser=pw.chromium.launch(headless=True)
             try:
-                page=browser.new_page();page.set_default_timeout(2500)
+                page=browser.new_page();page.set_default_timeout(6000)
                 network_jobs=[]
                 def capture_public_jobs(resp):
                     try:
                         parsed=urlparse(resp.url)
                         if parsed.hostname!=urlparse(url).hostname:return
-                        if not re.search(r'/api/apply/v2/jobs(?:/|$)|/widgets(?:/|$)|/jobs/search(?:/|$)',parsed.path):return
+                        if not re.search(r'/api/|/widgets(?:/|$)|/jobs(?:/|$)|/search(?:/|$)|/positions(?:/|$)',parsed.path,re.I):return
+                        if resp.status in (401,403,429):
+                            blocked.append(resp.status)
+                            if resp.status==429:_HOST_COOLDOWN[_host(resp.url)]=time.monotonic()+30
+                            return
                         if resp.status!=200 or 'json' not in resp.headers.get('content-type',''):return
-                        network_jobs.extend(json_records(resp.json(),url));checkpoint(network_jobs)
+                        data=resp.json();network_jobs.extend(json_records(data,resp.url));checkpoint(network_jobs)
                     except Exception:
                         pass  # Optional public-feed observation must not abort DOM extraction.
                 page.on('response',capture_public_jobs)
                 response=page.goto(url,timeout=min(20000,int(seconds*1000)),wait_until='domcontentloaded')
                 if response is not None and response.status>=400:
                     reason='http_'+str(response.status)
+                    _HTTP_STATUS[url]=response.status
+                    if response.status==429:_HOST_COOLDOWN[_host(url)]=time.monotonic()+30
                     logger.warning('Public-board browser HTTP %s %s',response.status,url)
                     return [],{'pages':0,'completion':reason}
                 if urlparse(page.url).hostname in ('www.yoummday.com','yoummday.com','egym.com','www.egym.com','us.egym.com'):
@@ -2150,11 +2209,18 @@ def browse_public_board(name,url,seconds=BROWSER_SECONDS):
                         page.locator('a[href*="ashby_jid="], iframe[src*="ashbyhq.com"]').first.wait_for(state='attached',timeout=min(5000,int(remaining*1000)))
                     except Exception:pass
                 else:
-                    page.wait_for_timeout(1000)
+                    
+                    # Wait for public job content, not for analytics/network idle.
+                    try:page.locator('a[href*="/job/"],a[href*="/jobs/"],a[href*="JobDetail"],a[href*="FolderDetail"],[itemprop="jobLocation"]').first.wait_for(state='attached',timeout=min(6000,max(100,int(seconds*1000))))
+                    except Exception:pass
                 previous=None;stagnant=0
                 while pages<page_limit(MAX_PAGES) and time.monotonic()-started<seconds:
                     try:html=page.content()
                     except Exception:page.wait_for_timeout(300);html=page.content()
+                    if blocked:reason='http_'+str(blocked[-1]);break
+                    observed=advertised_total(html)
+                    if observed is not None:totals.add(observed)
+                    total=next(iter(totals)) if len(totals)==1 else None
                     found=extract_page(html,page.url)
                     if not found and not search_submitted and urlparse(page.url).hostname=='jobboerse.iabg.de':
 
@@ -2175,20 +2241,39 @@ def browse_public_board(name,url,seconds=BROWSER_SECONDS):
                     signature=tuple(j['url'] for j in found)
                     stagnant=stagnant+1 if signature==previous else 0;previous=signature
                     if stagnant>=2:reason='repeated_page';break
-                    control=None
+                    if blocked:reason='http_'+str(blocked[-1]);break
+                    if total is not None and total>0 and len(jobs)==total:
+                        reason='reported_total_reached';break
+                    control=None;control_context=page
                     for context in contexts:
                         control=next_public_control(context)
-                        if control is not None:break
+                        if control is not None:control_context=context;break
                     if control is None:
                         # Trigger ordinary lazy loading once; never assume this is full pagination.
                         page.evaluate('() => { const r=document.scrollingElement || document.documentElement; if(r) window.scrollTo(0,r.scrollHeight); }')
-                        page.wait_for_timeout(700)
+                        page.wait_for_timeout(1000)
                         extra=extract_page(page.content(),page.url);jobs=dedupe(jobs+network_jobs+extra);checkpoint(jobs)
+                        if len(jobs)>before:continue
                         reason='no_next_control_unverified';break
                     try:
-                        control.click(timeout=2500)
+                        control.scroll_into_view_if_needed(timeout=4000)
+                        control.click(timeout=6000)
                     except Exception as exc:
-                        reason='next_control_failed';logger.warning('Board pagination %s: next control failed; retained %s candidates: %s',name,len(jobs),str(exc)[:160]);break
+                        # Follow a real same-host Next href if an overlay/animation prevents clicking. Never force click.
+                        target=None
+                        try:
+                            href=control.get_attribute('href',timeout=1000) or ''
+                            candidate=urljoin(control_context.url,href)
+                            if href and not href.startswith(('#','javascript:')) and _host(candidate)==_host(control_context.url) and candidate!=control_context.url and urlparse(candidate).scheme in ('https','http'):target=candidate
+                        except Exception:pass
+                        if target and not detail_access_blocked(target):
+                            try:
+                                nav=control_context.goto(target,timeout=6000,wait_until='domcontentloaded')
+                                if nav is not None and nav.status>=400:
+                                    reason='http_'+str(nav.status);break
+                            except Exception:target=None
+                        if not target:
+                            reason='next_control_failed';logger.warning('Board pagination %s: next control failed; retained %s candidates: %s',name,len(jobs),str(exc)[:160]);break
                     # Allow ordinary asynchronous rendering to advance before
                     # concluding that the server repeated a page.
                     for wait_attempt in range(4):
@@ -2198,13 +2283,14 @@ def browse_public_board(name,url,seconds=BROWSER_SECONDS):
                             for frame in contexts[1:]:advanced.extend(extract_page(frame.content(),frame.url))
                             advanced=dedupe(advanced+network_jobs);checkpoint(advanced)
                         except Exception:continue
-                        if tuple(j['url'] for j in advanced)!=signature:break
-                if time.monotonic()-started>=seconds:reason='time_limit'
-                elif pages>=page_limit(MAX_PAGES):reason='page_limit'
+                        if set(j['url'] for j in advanced)-set(j['url'] for j in jobs):break
+                if reason!='reported_total_reached':
+                    if time.monotonic()-started>=seconds:reason='time_limit'
+                    elif pages>=page_limit(MAX_PAGES):reason='page_limit'
             finally:browser.close()
     except Exception as exc:
         reason='browser_error';logger.warning('Public-board browser failed for %s: %s',name,str(exc)[:250])
-    return jobs,{'pages':pages,'completion':reason,'unique_candidates':len(jobs)}
+    return jobs,{'pages':pages,'completion':reason,'unique_candidates':len(jobs),'advertised_total':total,'observed_totals':sorted(totals)}
 
 
 def scrape_eightfold(name,url,domain,get,max_pages=500,seconds=SOURCE_SECONDS):
@@ -2233,12 +2319,12 @@ def scrape_eightfold(name,url,domain,get,max_pages=500,seconds=SOURCE_SECONDS):
         if not new:reason='repeated_or_unreadable_page';break
         for j in new:j['_extraction']='eightfold_public_api';seen.add(j['url'])
         jobs.extend(new);checkpoint(jobs);start+=len(positions)
-        if total is not None and total>10 and len(jobs)>=total:
+        if total is not None and total>10 and len(jobs)==total:
             reason='reported_total_reached';break
     if pages>=max_pages:reason='page_limit'
     elif time.monotonic()-began>=seconds:reason='time_limit'
-    if reason=='empty_page' and total is not None and len(jobs)<total:
-        reason='count_mismatch'
+    if reason=='empty_page':
+        reason='reported_total_reached' if total is not None and len(jobs)==total else 'empty_page_unverified' if total is None else 'count_mismatch'
     stats={'reader':'eightfold_public_api','pages':pages,'advertised_total':total,'unique_candidates':len(jobs),'completion':reason}
     if reason not in ('empty_page','reported_total_reached') or not jobs:
         logger.warning('Eightfold pagination %s: %s',name,json.dumps(stats))
@@ -2361,42 +2447,79 @@ def _paused_workday_status(url):
     return _PAUSED_WORKDAY_HOSTS.get(urlparse(url).hostname)
 
 
-def _safe_get(url: str, **kwargs) -> requests.Response | None:
-    """Cache within this run; retry one transient GET failure within the source budget.
-    Never retry access denial, rate limits, certificate errors or permanent 4xx.
-    """
+_HOST_NEXT = {}
+_HOST_COOLDOWN = {}
+
+def _host(url):
+    return (urlparse(url).hostname or '').lower()
+
+def _retry_delay(response, attempt):
+    from email.utils import parsedate_to_datetime
+    raw = response.headers.get('Retry-After', '') if response is not None else ''
+    try:
+        return max(0.0, float(raw))
+    except (ValueError, TypeError):
+        try: return max(0.0, (parsedate_to_datetime(raw)-datetime.now(timezone.utc)).total_seconds())
+        except (ValueError, TypeError, OverflowError): return min(30, 2 ** (attempt + 1))
+
+def _can_wait(delay):
     from src.diagnostics import current_budget
-    key=(url,repr(sorted(kwargs.items())))
-    if key in _GET_CACHE:
-        if _GET_CACHE[key] is None:logger.warning('Cached unsuccessful request: %s',url)
-        return _GET_CACHE[key]
-    for attempt in range(2):
+    budget=current_budget()
+    return delay <= 30 and (not budget or budget.remaining() > delay + 1)
+
+def _request(method, url, *, retry_read=True, **kwargs):
+    """Sequential, per-host pacing, Retry-After and bounded exponential backoff.
+    Only safe GET and read-only search POST calls opt into retries.
+    """
+    host=_host(url)
+    options=dict(kwargs); timeout=options.pop('timeout',TIMEOUT)
+    if not isinstance(timeout,(int,float)): timeout=TIMEOUT
+    attempts=3 if retry_read else 1
+    for attempt in range(attempts):
+        delay=max(0.0,_HOST_NEXT.get(host,0)-time.monotonic(),_HOST_COOLDOWN.get(host,0)-time.monotonic())
+        if delay and not _can_wait(delay):
+            _HTTP_STATUS[url]=429 if _HOST_COOLDOWN.get(host,0)>time.monotonic() else 0
+            raise requests.RequestException('Host cooldown or source budget prevents request: '+host)
+        if delay: time.sleep(delay)
+        _HOST_NEXT[host]=time.monotonic()+0.75
         try:
-            options=dict(kwargs);headers=options.pop('headers',HEADERS)
-            timeout=options.pop('timeout',TIMEOUT)
-            if not isinstance(timeout,(int,float)):timeout=TIMEOUT
-            resp=requests.get(url,headers=headers,timeout=request_timeout(timeout),**options)
-            _HTTP_STATUS[url]=resp.status_code
-            transient=resp.status_code in (500,502,503,504)
-            if resp.status_code<400:
-                _GET_CACHE[key]=resp;return resp
-            logger.warning('GET %s -> HTTP %s',url,resp.status_code)
-            if not transient or attempt:return _cache_failed(key)
-        except requests.exceptions.SSLError as exc:
-            logger.warning('GET %s certificate failure; no retry: %s',url,exc)
-            return _cache_failed(key)
-        except (requests.exceptions.Timeout,requests.exceptions.ConnectionError) as exc:
-            logger.warning('GET %s transient request failure: %s',url,exc)
-            if attempt:return _cache_failed(key)
-        except requests.RequestException as exc:
-            logger.warning('GET %s failed: %s',url,exc);return _cache_failed(key)
-        budget=current_budget()
-        if budget and budget.remaining()<3:
-            logger.warning('GET retry skipped: insufficient source budget: %s',url)
-            return _cache_failed(key)
-        logger.warning('Retrying transient GET once after 1 second: %s',url)
-        time.sleep(1)
-    return _cache_failed(key)
+            response=getattr(requests,method)(url,timeout=request_timeout(timeout),**options)
+        except requests.exceptions.SSLError: raise
+        except (requests.exceptions.Timeout,requests.exceptions.ConnectionError):
+            delay=2**(attempt+1)
+            if attempt+1==attempts or not _can_wait(delay): raise
+            time.sleep(delay); continue
+        status=response.status_code;_HTTP_STATUS[url]=status
+        if status in (401,403):
+            # Do not retry the denied endpoint; shared ATS hosts may serve many tenants.
+            return response
+        if status==429:
+            delay=max(2**(attempt+1),_retry_delay(response,attempt))
+            _HOST_COOLDOWN[host]=max(_HOST_COOLDOWN.get(host,0),time.monotonic()+delay)
+            actual=_host(getattr(response,'url',None) or url)
+            _HOST_COOLDOWN[actual]=max(_HOST_COOLDOWN.get(actual,0),time.monotonic()+delay)
+        elif status in (500,502,503,504):
+            delay=max(2**(attempt+1),_retry_delay(response,attempt))
+            _HOST_NEXT[host]=max(_HOST_NEXT[host],time.monotonic()+delay)
+        else: return response
+        if attempt+1==attempts or not _can_wait(delay): return response
+        logger.info('Retrying %s after %.1fs (HTTP %s)',host,delay,status)
+    return response
+
+def _safe_get(url: str, **kwargs) -> requests.Response | None:
+    key=(url,repr(sorted(kwargs.items())))
+    if key in _GET_CACHE:return _GET_CACHE[key]
+    options=dict(kwargs);options.setdefault('headers',HEADERS)
+    try:
+        resp=_request('get',url,**options)
+        if resp.status_code<400:
+            _GET_CACHE[key]=resp;return resp
+        logger.warning('GET %s -> HTTP %s',url,resp.status_code)
+        if resp.status_code in (400,401,403,404,405,410):return _cache_failed(key)
+    except requests.RequestException as exc:
+        logger.warning('GET %s failed: %s',url,exc)
+    return None
+
 
 def _cache_failed(key):
     _GET_CACHE[key]=None
@@ -2483,15 +2606,10 @@ class SourceResult(list):
         for job in self:job['_pagination']=dict(self.pagination)
 
 def _public_location(item):
-    values=item.get('locations') or item.get('location') or item.get('city') or ''
-    if not isinstance(values,list):values=[values]
-    result=[]
-    for value in values:
-        if isinstance(value,dict):
-            text=value.get('location_str') or ', '.join(str(value.get(k) or '') for k in ('city','region','country') if value.get(k))
-        else:text=str(value or '')
-        if text and text not in result:result.append(text)
-    return '; '.join(result)
+    from src.extraction import location
+    values=[item.get(k) for k in ('locations','location','secondaryLocations','additionalLocations','city') if item.get(k)]
+    return location(values)
+
 
 def scrape_recruitee(company_name: str, board_token: str = '') -> list[dict[str, Any]]:
     token=(board_token or '').strip()
@@ -2526,7 +2644,7 @@ def scrape_workable(company_name: str, board_token: str = '') -> list[dict[str, 
         payload=dict(query='',location=[],department=[],worktype=[],remote=[])
         if cursor:payload['token']=cursor
         try:
-            response=requests.post(url,json=payload,headers=HEADERS,timeout=request_timeout(TIMEOUT))
+            response=_request('post',url,json=payload,headers=HEADERS,timeout=request_timeout(TIMEOUT))
             if response.status_code>=400:
                 reason='http_'+str(response.status_code);break
             data=response.json()
@@ -2542,15 +2660,15 @@ def scrape_workable(company_name: str, board_token: str = '') -> list[dict[str, 
             if not isinstance(item,dict):continue
             title=plain(item.get('title'));shortcode=item.get('shortcode')
             target=item.get('url') or (f'https://apply.workable.com/{token}/j/{shortcode}/' if shortcode else '')
-            if not usable_title(title) or not target:continue
+            if not target:continue
             date=item.get('published') or item.get('published_on') or ''
-            job=dict(title=title,location=_public_location(item),url=urljoin(url,target),description=description_text(item.get('description')),posted_date=date,_date_raw=date,_date_field='published',_date_kind='publication',_date_source=url,_job_id=str(shortcode or target),_extraction='workable_public_api')
+            job=dict(title=title,location=_public_location(item),url=urljoin(url,target),description=description_text(item.get('description')),posted_date=date,_date_raw=date,_date_field='published',_date_kind='publication',_date_source=url,_job_id=str(shortcode or target),_extraction='workable_public_api',_needs_title=not usable_title(title))
             if shortcode:job['_detail_api_url']=f'https://apply.workable.com/api/v2/accounts/{token}/jobs/{shortcode}'
             jobs.append(job)
         jobs=dedupe(jobs);checkpoint(jobs)
         next_cursor=data.get('nextPage')
         if not next_cursor:
-            reason='reported_total_reached' if total is not None and len(jobs)>=total else ('single_feed_complete' if total is None else 'count_mismatch')
+            reason='reported_total_reached' if total is not None and len(jobs)==total==raw else ('all_pages_fetched' if total is None and len(jobs)==raw and pages>0 else 'count_mismatch')
             break
         if str(next_cursor) in seen_tokens or (items and len(jobs)==before):reason='repeated_page';break
         seen_tokens.add(str(next_cursor));cursor=next_cursor
@@ -2582,8 +2700,8 @@ def scrape_lever(company_name: str, board_token: str = "") -> list[dict[str, Any
                 continue
         locations = categories.get('allLocations')
         location = categories.get('location') or ''
-        if is_octopus_de and isinstance(locations, list):
-            location = '; '.join(dict.fromkeys(x for x in [location, *locations] if isinstance(x, str) and x.strip()))
+        if isinstance(locations, list):
+            location = structured_location([location,locations])
         intro = description_text(job.get('descriptionBodyPlain') or job.get('descriptionBody') or job.get('descriptionPlain') or job.get('description'))
         parts = [intro] if intro else []
         for section in job.get('lists') or []:
@@ -2626,22 +2744,27 @@ def scrape_smartrecruiters(company_name: str, board_token: str = "") -> list[dic
     token = board_token or company_name.replace(" ", "")
     base = f"https://api.smartrecruiters.com/v1/companies/{quote(token, safe='')}/postings"
     jobs, seen, offset = [], set(), 0
+    total=None;pages=0
+    def result(reason):
+        return SourceResult(jobs,dict(reader="smartrecruiters_api",pages=pages,advertised_total=total,unique_candidates=len(jobs),completion=reason))
     for _ in range(page_limit(200)):
         resp = _safe_get(base, params={"limit": 100, "offset": offset})
         if resp is None:
             logger.warning("SmartRecruiters incomplete pagination at offset %s; retaining %s candidates", offset, len(jobs))
-            return jobs
+            return result("request_or_schema_failure")
         try:
             data = resp.json()
-            page = data.get("content", [])
+            page = data.get("content")
             if not isinstance(page, list):raise ValueError("SmartRecruiters content must be a list")
         except (ValueError, TypeError, AttributeError) as exc:
             logger.warning("SmartRecruiters incomplete pagination at offset %s: %s; retaining %s candidates", offset, str(exc)[:200], len(jobs))
-            return jobs
-        if not page:
-            if data.get("totalFound") is not None and offset < int(data["totalFound"]):
-                logger.warning("SmartRecruiters incomplete pagination: retrieved %s of %s", offset, data["totalFound"])
-            return jobs
+            return result("request_or_schema_failure")
+        pages+=1
+        reported=data.get("totalFound")
+        if type(reported) is int and reported>=0:
+            if total is not None and total!=reported:return result("total_changed")
+            total=reported
+        if not page:return result("reported_total_reached" if total is not None and len(jobs)==total else "empty_page_unverified" if total is None else "count_mismatch")
         added = 0
         for job in page:
             ident = str(job.get("id") or job.get("uuid") or "")
@@ -2663,7 +2786,7 @@ def scrape_smartrecruiters(company_name: str, board_token: str = "") -> list[dic
             if not isinstance(candidate, str) or not candidate.startswith(("https://", "http://")):
                 candidate = f"https://jobs.smartrecruiters.com/{quote(token, safe='')}/{quote(ident, safe='')}"
             jobs.append({"title": (job.get("name") or "").strip(),
-                         "location": ", ".join(str(loc[k]) for k in ("city", "country") if loc.get(k)),
+                         "location": structured_location(loc),
                          "url": candidate,
                          "description": BeautifulSoup(desc, "html.parser").get_text(" ", strip=True),
                          "posted_date": posted, "_extraction": "smartrecruiters_api",
@@ -2672,13 +2795,12 @@ def scrape_smartrecruiters(company_name: str, board_token: str = "") -> list[dic
         checkpoint(jobs)
         if not added:
             logger.warning("SmartRecruiters incomplete pagination: repeated page; retaining %s candidates", len(jobs))
-            return jobs
+            return result("repeated_page")
         offset += len(page)
-        total = data.get("totalFound")
-        if total is not None and offset >= int(total):
-            return jobs
+        if total is not None and offset >= total:
+            return result("reported_total_reached" if len(jobs)==total else "count_mismatch")
     logger.warning("SmartRecruiters incomplete pagination: safety limit; retaining %s candidates", len(jobs))
-    return jobs
+    return result("page_limit")
 
 
 # --------------------------------------------------------------------------
@@ -2686,16 +2808,21 @@ def scrape_smartrecruiters(company_name: str, board_token: str = "") -> list[dic
 # --------------------------------------------------------------------------
 def _parse_personio_xml(resp, token: str, domain: str) -> list[dict[str, Any]]:
     """Shared XML parsing for scrape_personio's .de/.com attempts."""
-    try:
-        soup = BeautifulSoup(resp.content, "xml")
-    except Exception:
-        soup = BeautifulSoup(resp.content, "html.parser")
-    root = soup.find('workzag-jobs')
+    import xml.etree.ElementTree as ET
+    try:root_xml=ET.fromstring(resp.content)
+    except (ET.ParseError,TypeError):return SourceResult([],dict(reader='personio_xml',completion='invalid_xml_feed'))
+    if root_xml.tag!='workzag-jobs':return SourceResult([],dict(reader='personio_xml',completion='invalid_xml_root'))
+    soup=BeautifulSoup(resp.content,'xml')
+    root=soup.find('workzag-jobs')
     jobs = []
     for position in root.find_all('position') if root else soup.find_all('position'):
         name = position.find("name")
         office = position.find("office")
         job_id = position.find("id")
+        if not job_id or not re.fullmatch(r'\d+',job_id.get_text(strip=True)):continue
+        offices=[office.get_text(strip=True)] if office else []
+        extra=position.find('additionalOffices')
+        if extra:offices.extend(x.get_text(strip=True) for x in extra.find_all(['office','additionalOffice']) if x.get_text(strip=True))
         created = position.find("createdAt") or position.find("created_at")
         link = f"https://{token}.jobs.personio.{domain}/job/{job_id.text}" if job_id else ""
         posted = ""
@@ -2722,7 +2849,7 @@ def _parse_personio_xml(resp, token: str, domain: str) -> list[dict[str, Any]]:
         jobs.append(
             {
                 "title": name.text.strip() if name else "",
-                "location": office.text.strip() if office else "",
+                "location": "; ".join(dict.fromkeys(offices)),
                 "url": link,
                 "description": description,
                 "posted_date": posted,
@@ -2735,7 +2862,10 @@ def _parse_personio_xml(resp, token: str, domain: str) -> list[dict[str, Any]]:
         else:
             stamp_date(jobs[-1],created.text.strip() if created else '',created.name if created else 'none','creation_unverified')
             jobs[-1]['posted_date']=''
-    return SourceResult(jobs,dict(reader='_parse_personio_xml',pages=1,raw_candidates=len(soup.find_all('position')),advertised_total=len(soup.find_all('position')),unique_candidates=len(jobs),completion='single_feed_complete'))
+    raw=len(root.find_all('position',recursive=False));jobs=dedupe(jobs)
+    valid_structure=all(child.tag=='position' for child in root_xml)
+    complete=valid_structure and raw==len(jobs)
+    return SourceResult(jobs,dict(reader='personio_xml',pages=1,raw_candidates=raw,advertised_total=raw,unique_candidates=len(jobs),completion=('empty_feed_confirmed' if raw==0 else 'single_feed_complete') if complete else 'personio_xml_count_mismatch'))
 
 
 def _personio_board_cards(html, board):
@@ -2755,14 +2885,14 @@ def _personio_board_cards(html, board):
         if not heading and len(list(link.stripped_strings)) > 1:
             title = clean_label(next(iter(link.stripped_strings), ''))
         if not usable_title(title) or re.fullmatch(r'(?:apply(?: now)?|view(?: job| details)?|more details|learn more|read more|jetzt bewerben|zur stelle|mehr erfahren|details|bewerben|auf diese stelle bewerben)',title,re.I):
-            continue
+            title='' 
         node = link.select_one('[itemprop="jobLocation"], .job-location, .position-location, .location, [data-testid="job-location"]')
         loc = (node.get('content') or node.get_text(' ', strip=True)) if node else ''
         job_id = match[1]
         if job_id not in found or (loc and not found[job_id]['location']):
             found[job_id] = dict(title=title, url=f'https://{host}/job/{job_id}',
                                  location=loc, description='', posted_date='',
-                                 _job_id=job_id, _extraction='personio_public_board')
+                                 _job_id=job_id, _extraction='personio_public_board',_needs_title=not bool(title))
     return list(found.values())
 
 
@@ -2779,11 +2909,11 @@ def scrape_personio(company_name: str, board_token: str = "", preferred_domain: 
         if _HTTP_STATUS.get(feed) in (401, 403, 429):
             status = _HTTP_STATUS[feed]
             return SourceResult([], dict(reader='personio_xml',completion=f'http_{status}'))
-        if resp is not None:
-            jobs = _parse_personio_xml(resp, token, domain)
-            if jobs:
-                completion = 'single_feed_complete' if re.search(rb'<workzag-jobs(?:\s|>)',resp.content,re.I) else 'personio_xml_coverage_unverified'
-                return SourceResult(jobs, dict(reader='personio_xml',pages=1,unique_candidates=len(jobs),completion=completion))
+        if resp is not None and urlparse(getattr(resp,'url',None) or feed).hostname in (f'{token}.jobs.personio.de',f'{token}.jobs.personio.com'):
+            actual_domain=urlparse(getattr(resp,'url',None) or feed).hostname.rsplit('.',1)[-1]
+            jobs = _parse_personio_xml(resp, token, actual_domain)
+            if jobs or jobs.pagination.get('completion')=='empty_feed_confirmed':
+                return jobs
         board = (careers_url if urlparse(careers_url).hostname == urlparse(root).hostname else root + '/')
         resp = _safe_get(board)
         if _HTTP_STATUS.get(board) in (401, 403, 429):
@@ -2852,7 +2982,9 @@ def scrape_workday(company_name: str, careers_url: str):
     if not m:
         found=_discover_workday_url(careers_url)
         m=_WORKDAY_URL_RE.match(found or '')
-    if not m:return []
+    if not m:
+        if detail_access_blocked(careers_url):return SourceResult([],dict(reader='workday_api',completion='access_or_rate_limit'))
+        return scrape_html_board(company_name,careers_url,_safe_get)
     tenant,dc,site=m.groups()
     base=f'https://{tenant}.{dc}.myworkdayjobs.com'
     api=f'{base}/wday/cxs/{tenant}/{site}'
@@ -2864,44 +2996,55 @@ def scrape_workday(company_name: str, careers_url: str):
     options=_OPTIONS.get();queries=list(dict.fromkeys(options.get('search_queries') or ['']))
     jobs=[];searches=[];started=time.monotonic();blocked=False
     for query in queries:
-        offset=0;total=None;pages=0;seen=set();reason='page_limit'
+        offset=0;total=None;pages=0;seen=set();reason='page_limit';invalid=0;changed_total=False
         for _ in range(page_limit(500)):
             if time.monotonic()-started>=float(options.get('listing_seconds',150)):
                 reason='listing_time_limit';break
             try:
-                resp=requests.post(api+'/jobs',json={'limit':20,'offset':offset,'searchText':query,'appliedFacets':{}},headers=HEADERS,timeout=request_timeout(TIMEOUT))
+                resp=_request('post',api+'/jobs',json={'limit':20,'offset':offset,'searchText':query,'appliedFacets':options.get('applied_facets') or {}},headers={**HEADERS,'Accept':'application/json','Content-Type':'application/json'},timeout=request_timeout(TIMEOUT))
                 if resp.status_code in (401,403,429):
                     _HTTP_STATUS[careers_url]=resp.status_code;reason='http_'+str(resp.status_code);blocked=True
                     _PAUSED_WORKDAY_HOSTS[urlparse(base).hostname] = resp.status_code
-                    logger.warning('Workday %s: HTTP %s; stopping without retry',company_name,resp.status_code);break
+                    logger.warning('Workday %s: HTTP %s; stopping after request policy',company_name,resp.status_code);break
                 resp.raise_for_status();data=resp.json();page=data.get('jobPostings')
                 if not isinstance(page,list):raise ValueError('jobPostings must be a list')
             except (requests.RequestException,ValueError,TypeError,AttributeError) as exc:
                 reason='request_or_schema_failure';logger.warning('Workday %s: %s',company_name,str(exc)[:200]);break
             pages+=1
-            if isinstance(data.get('total'),int):total=data['total']
+            reported=data.get('total')
+            if type(reported) is int and reported>=0:
+                if total is None:total=reported
+                elif reported not in (0,total):changed_total=True
             if not page:
-                reason='empty_page' if total is None or offset>=total else 'early_empty_page';break
+                reason='reported_total_reached' if total is not None and len(seen)==total and not invalid and not changed_total else 'empty_page_unverified' if total is None else 'early_empty_or_count_mismatch';break
             added=0
             for posting in page:
+                if not isinstance(posting,dict):invalid+=1;continue
                 path=posting.get('externalPath') or ''
-                if not path or path in seen:continue
+                if not isinstance(path,str) or not path.startswith('/job/') or path.startswith('//'):invalid+=1;continue
+                if path in seen:continue
                 seen.add(path);added+=1
-                item=dict(title=plain(posting.get('title')),location=posting.get('locationsText') or '',url=base+'/'+site+path,
+                item=dict(title=plain(posting.get('title')),location=structured_location(posting.get('locationsText') or posting.get('locations') or ''),url=base+'/'+site+path,
                           description='',posted_date=normalize_fresh_posted(posting.get('postedOn','')),
                           _detail_api_url=api+path,_extraction='workday_api')
                 stamp_date(item,posting.get('postedOn',''),'postedOn');jobs.append(item)
             jobs=dedupe(jobs);checkpoint(jobs)
             if not added:reason='repeated_page';break
             offset+=len(page)
-            if total is not None and offset>=total and not (total==20 and pages==1):reason='reported_total_reached';break
-        searches.append(dict(query=query,pages=pages,advertised_total=total,unique_candidates=len(seen),completion=reason))
+            if total is not None and offset>=total:
+                if len(seen)==total and not invalid and not changed_total:reason='reported_total_reached'
+                else:reason='count_mismatch'
+                break
+        searches.append(dict(query=query,pages=pages,advertised_total=total,unique_candidates=len(seen),rows_seen=offset,invalid_rows=invalid,total_changed=changed_total,completion=reason))
         if blocked or reason=='listing_time_limit':break
     complete=len(searches)==len(queries) and all(x['completion'] in ('reported_total_reached','empty_page') for x in searches)
     stats=dict(reader='workday_api',pages=sum(x['pages'] for x in searches),unique_candidates=len(jobs),
                scope='configured_searches' if queries!=[''] else 'entire_board',searches=searches,
-               completion='all_pages_fetched' if complete else (searches[-1]['completion'] if searches else 'not_started'))
+               completion='all_pages_fetched' if complete else next((x['completion'] for x in searches if x['completion']!='reported_total_reached'),'searches_incomplete'))
     if not complete:logger.warning('Workday incomplete coverage %s: %s',company_name,json.dumps(stats))
+    if not complete and not jobs and not blocked and not detail_access_blocked(careers_url):
+        fallback=scrape_html_board(company_name,careers_url,_safe_get)
+        stats['fallback']=getattr(fallback,'pagination',{});jobs=dedupe(jobs+fallback);stats['unique_candidates']=len(jobs)
     return SourceResult(jobs,stats)
 # --------------------------------------------------------------------------
 # Description enrichment (fetch the job's OWN posting page)
@@ -2952,16 +3095,7 @@ JOB_LINK_HINTS = re.compile(
 
 
 def scrape_generic(company_name, careers_url):
-
-    resp = _safe_get(careers_url)
-    if resp is None:
-        return []
-    if next_link(resp.text,resp.url or careers_url):
-        return scrape_html_board(company_name,careers_url,_safe_get)
-    jobs=checkpoint(extract_page(resp.text, resp.url or careers_url))
-    stats=dict(reader='generic_html',pages=1,unique_candidates=len(jobs),completion='single_page_unverified')
-    logger.warning('Generic HTML coverage unverified for %s: pagination not certified',company_name)
-    return SourceResult(jobs,stats)
+    return scrape_html_board(company_name,careers_url,_safe_get)
 
 
 # --------------------------------------------------------------------------
@@ -3004,6 +3138,7 @@ def reset_headless_budget() -> None:
     _GET_CACHE.clear()
     _HTTP_STATUS.clear()
     _PAUSED_WORKDAY_HOSTS.clear()
+    _HOST_NEXT.clear();_HOST_COOLDOWN.clear()
 
 
 def headless_budget_remaining() -> float:
@@ -3011,63 +3146,13 @@ def headless_budget_remaining() -> float:
     return max(0.0, _HEADLESS_BUDGET_SECONDS - _headless_time_used)
 
 
-def scrape_headless(company_name: str, careers_url: str) -> list[dict[str, Any]]:
-    """
-    Renders careers_url in a real (headless) Chromium browser and applies
-    the SAME link-extraction heuristic as scrape_generic, just against
-    the fully-JavaScript-rendered page instead of the raw pre-JS HTML.
-
-    Returns [] immediately (no browser launched) if the run's headless
-    time budget is already spent — see module docstring above — or on
-    any error (missing browser install, page timeout, etc.), same
-    defensive contract as every other scraper here.
-    """
+def scrape_headless(company_name: str, careers_url: str):
     global _headless_time_used
-
-    if headless_budget_remaining() <= 0:
-        logger.warning("Browser budget exhausted; coverage unverified for %s", company_name)
-        return []
-
-    start = time.monotonic()
+    started=time.monotonic()
     try:
-        from playwright.sync_api import sync_playwright  # imported lazily: only needed if this path is used
-
-        with sync_playwright() as p:
-            browser = p.chromium.launch()
-            try:
-                page = browser.new_page(user_agent=HEADERS["User-Agent"])
-                response = page.goto(careers_url, timeout=15000, wait_until="domcontentloaded")
-                if response is not None and response.status >= 400:
-                    logger.warning("Browser HTTP %s %s", response.status, page.url)
-                    _headless_time_used += time.monotonic() - start
-                    return []
-                try:
-                    page.wait_for_selector("a[href*='/job'], a[href*='/position'], a[href*='/posting']", timeout=5000)
-                except Exception:
-                    pass
-                # Bounded scroll to trigger lazy-loaded cards; not full pagination.
-                for _ in range(2):
-                    page.evaluate("() => { const root = document.scrollingElement || document.documentElement || document.body; if (root) window.scrollTo(0, root.scrollHeight); }")
-                    page.wait_for_timeout(500)
-                html = None
-                for attempt in range(3):
-                    try:
-                        html = page.content()
-                        break
-                    except Exception:
-                        if attempt == 2:raise
-                        page.wait_for_timeout(500)
-                final_url = page.url
-            finally:
-                browser.close()
-    except Exception as exc:
-        logger.warning("Headless render failed for %s: %s", company_name, exc)
-        _headless_time_used += time.monotonic() - start
-        return []
-    _headless_time_used += time.monotonic() - start
-
-
-    return checkpoint(extract_page(html, final_url))
+        jobs,stats=browse_public_board(company_name,careers_url,seconds=min(BROWSER_SECONDS,headless_budget_remaining()))
+        return SourceResult(jobs,stats)
+    finally:_headless_time_used+=time.monotonic()-started
 
 
 # --------------------------------------------------------------------------
@@ -3178,6 +3263,9 @@ def _recover_thin_result(company_name: str, careers_url: str, current_result: li
     """
     from src.extraction import usable_title, dedupe
     usable = sum(usable_title(j.get('title','')) and not j.get('_needs_title') for j in current_result)
+    stats=getattr(current_result,'pagination',{})
+    if stats.get('completion') in ('reported_total_reached','single_feed_complete','all_pages_fetched','empty_feed_confirmed') or detail_access_blocked(careers_url):
+        return current_result
     if usable >= GENERIC_RESULT_SUSPICIOUSLY_LOW:
         return current_result
 
@@ -3202,10 +3290,14 @@ def _recover_thin_result(company_name: str, careers_url: str, current_result: li
         # real platform's own API (or a retry against the actually-
         # correct URL) is trustworthy even if it happens to return
         # fewer raw entries than whatever junk the thin result had.
+        if isinstance(candidate,SourceResult) and candidate.pagination.get('completion') in ('reported_total_reached','single_feed_complete','all_pages_fetched','empty_feed_confirmed'):
+            return candidate
         if candidate:
-            best_result = dedupe(best_result + candidate)
+            best_result = SourceResult(dedupe(best_result + candidate),dict(reader='discovery_merge',completion='coverage_unverified',discovered=getattr(candidate,'pagination',{})))
 
     if sum(usable_title(j.get('title','')) and not j.get('_needs_title') for j in best_result) >= GENERIC_RESULT_SUSPICIOUSLY_LOW:
+        return best_result
+    if stats.get('browser') and best_url==careers_url:
         return best_result
     if headless_budget_remaining() <= 0:
         logger.warning("Browser budget exhausted; coverage unverified for %s", company_name)
@@ -3216,7 +3308,7 @@ def _recover_thin_result(company_name: str, careers_url: str, current_result: li
         return best_result
     headless_result = scrape_headless(company_name, best_url)
     from src.extraction import dedupe
-    return dedupe(best_result + headless_result)
+    return SourceResult(dedupe(best_result + headless_result),dict(reader='headless_merge',completion='coverage_unverified',browser=getattr(headless_result,'pagination',{})))
 
 
 # Kept as an alias: _maybe_headless_upgrade was the name used before
@@ -3402,7 +3494,7 @@ def _scrape_company_impl(company: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def detail_access_blocked(url):
-    return bool(_paused_workday_status(url) or _HTTP_STATUS.get(url) in (401,403,429))
+    return bool(_paused_workday_status(url) or _HTTP_STATUS.get(url) in (401,403,429) or _HOST_COOLDOWN.get(_host(url),0)>time.monotonic())
 
 def _same_posting(left, right):
     def identity(url):
@@ -3471,6 +3563,32 @@ def _job_page_evidence(soup, source):
         stamp_date(evidence,value,field,source=source)
     return evidence
 
+def _render_detail_html(url):
+    """One ordinary public navigation for a detail page lacking a readable title."""
+    global _headless_time_used
+    if detail_access_blocked(url) or headless_budget_remaining()<8:return '',url
+    from src.diagnostics import current_budget
+    budget=current_budget()
+    if budget and budget.remaining()<10:return '',url
+    start=time.monotonic()
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(headless=True)
+            try:
+                page=browser.new_page();response=page.goto(url,timeout=8000,wait_until='domcontentloaded')
+                if response is not None and response.status>=400:
+                    _HTTP_STATUS[url]=response.status
+                    if response.status==429:_HOST_COOLDOWN[_host(url)]=time.monotonic()+30
+                    return '',url
+                try:page.locator('main h1,article h1,[itemprop="title"],[data-automation-id="jobPostingHeader"],[data-testid="job-title"]').first.wait_for(state='attached',timeout=3000)
+                except Exception:pass
+                return page.content(),page.url
+            finally:browser.close()
+    except Exception as exc:
+        logger.info('Detail rendering unavailable for %s: %s',url,str(exc)[:120]);return '',url
+    finally:_headless_time_used+=time.monotonic()-start
+
 def fetch_job_details(url):
     from src.extraction import structured_jobs, plain, detail_title
     # HTTP does not transmit the browser-only Develey vacancy fragment.
@@ -3490,11 +3608,9 @@ def fetch_job_details(url):
         except (ValueError,TypeError):return {},''
         info=data.get('jobPostingInfo') if isinstance(data,dict) else None
         if not isinstance(info,dict):return {},''
-        locations=[info.get('location','')]
-        for loc in info.get('additionalLocations') or []:
-            locations.append(loc.get('location','') if isinstance(loc,dict) else loc)
+        locations=structured_location([info.get('location'),info.get('additionalLocations'),info.get('locations')])
         desc=description_text(info.get('jobDescription'))
-        details=dict(title=plain(info.get('title')),description=desc,location='; '.join(dict.fromkeys(x for x in locations if isinstance(x,str) and x)),_location_source='workday_detail_locations')
+        details=dict(title=plain(info.get('title')),description=desc,location=locations,_location_source='workday_detail_locations')
         date=info.get('postedOn')
         if date:
             details['posted_date']=normalize_fresh_posted(date);stamp_date(details,date,'postedOn',source=url)
@@ -3529,7 +3645,7 @@ def fetch_job_details(url):
         sections = (data.get('jobAd') or {}).get('sections') or {}
         desc = '\n\n'.join('\n'.join(filter(None, (plain(section.get('title')), description_text(section.get('text'))))) for section in sections.values() if isinstance(section,dict) and section.get('text'))
         loc = data.get('location') or {}
-        return {'description': desc, 'location': ', '.join(str(loc[k]) for k in ('city','country') if loc.get(k)), 'posted_date': normalize_fresh_posted(data.get('releasedDate','')),'_date_raw':data.get('releasedDate',''),'_date_field':'releasedDate','_date_kind':'publication','_date_source':url}, desc
+        return {'title':plain(data.get('name') or data.get('title')), 'description': desc, 'location': structured_location(loc), 'posted_date': normalize_fresh_posted(data.get('releasedDate','')),'_date_raw':data.get('releasedDate',''),'_date_field':'releasedDate','_date_kind':'publication','_date_source':url}, desc
     final_url = resp.url or url
     soup = BeautifulSoup(resp.text, 'html.parser')
     egym_embed = host in ('egym.com', 'www.egym.com', 'us.egym.com') and 'ashby_jid' in parse_qs(urlparse(url).query)
@@ -3547,9 +3663,18 @@ def fetch_job_details(url):
     jobs = [job for job in structured_jobs(resp.text, final_url) if
             _same_posting(job.get('url'), url) or _same_posting(job.get('url'), final_url)]
     details = jobs[0].copy() if len(jobs) == 1 else {}
-    recovered = detail_title(resp.text)
+    recovered = detail_title(resp.text) if _same_posting(url,final_url) or (urlparse(url).hostname==urlparse(final_url).hostname and re.search(r'/(?:job|jobs|position|posting|JobDetail|FolderDetail)/[^/]+',urlparse(final_url).path,re.I)) else ''
     if not details and recovered:
         details['title'] = recovered
+    if not details and _same_posting(url,final_url) and is_vacancy_url(url) and re.search(r'/(?:job|jobs|position|posting|JobDetail|FolderDetail|job-description)[^/]*/[^/]+',urlparse(url).path,re.I):
+        rendered,rendered_url=_render_detail_html(url)
+        if rendered and _same_posting(url,rendered_url):
+            exact=[j for j in structured_jobs(rendered,rendered_url) if _same_posting(j.get('url'),url)]
+            title=detail_title(rendered)
+            if len(exact)==1:details=exact[0].copy()
+            elif title:details={'title':title}
+            if details:
+                soup=BeautifulSoup(rendered,'html.parser');final_url=rendered_url
     if not details:
         return {}, ''
     from src.matching import publication_date, usable_description
@@ -3559,7 +3684,7 @@ def fetch_job_details(url):
     if not publication_date(details) and evidence.get('posted_date'):
         details.update({k:v for k,v in evidence.items() if k != 'description'})
     if not details.get('location'):
-        explicit=explicit_detail_locations(resp.text)
+        explicit=explicit_detail_locations(str(soup))
         if explicit:details['location']=explicit;details['_location_source']='detail_explicit_locations'
     if not details.get('location'):
         location_tag = soup.select_one('[itemprop="jobLocation"],.job-location,.jobLocation,.job-location-label,[data-ph-at-id="job-location"],[data-testid="job-location"]')
@@ -3573,7 +3698,7 @@ def fetch_job_details(url):
                     if value:details['location'] = value.get_text(' ', strip=True);break
     if not details.get('location'):
 
-        explicit=priority_detail_location(resp.text,resp.url or url)
+        explicit=priority_detail_location(str(soup),final_url)
         if explicit:details['location']=explicit;details['_location_source']='detail_explicit_location'
     for tag in soup(['script','style','nav','footer','header']):tag.decompose()
     return details, soup.get_text(' ',strip=True)[:10000]
@@ -3584,7 +3709,7 @@ _SOURCES['source_quality'] = r'''"""Conservative extraction acceptance: unknown 
 from urllib.parse import urlparse
 from src.extraction import usable_title, is_vacancy_url
 
-COMPLETE = {'reported_total_reached', 'empty_page', 'all_pages_fetched', 'single_feed_complete'}
+COMPLETE = {'reported_total_reached', 'empty_page', 'all_pages_fetched', 'single_feed_complete','empty_feed_confirmed'}
 
 def valid_url(value):
     try:
@@ -3595,24 +3720,27 @@ def valid_url(value):
 
 def quality(jobs, pagination=None, expected_locations=None):
     stats = pagination or getattr(jobs, 'pagination', None) or next((j.get('_pagination') for j in jobs if j.get('_pagination')), {})
-    count = int(stats.get('advertised_total') or 0)
+    declared=stats.get('advertised_total')
+    count=declared if type(declared) is int and declared>=0 else 0
     # Some adapters drop malformed entries. Keep the original denominator where available.
     raw = max(len(jobs), int(stats.get('raw_candidates') or 0), count)
     usable = sum(usable_title(j.get('title', '')) and valid_url(j.get('url')) and is_vacancy_url(j.get('url', '')) for j in jobs)
-    located = sum(bool(str(j.get('location') or '').strip()) for j in jobs)
+    from src.extraction import location
+    located = sum(bool(location(j.get('location'))) for j in jobs)
     title_ratio = usable / raw if raw else 0
     location_ratio = located / raw if raw else 0
-    complete = stats.get('completion') in COMPLETE and (not count or len(jobs) >= count)
+    complete = stats.get('completion') in COMPLETE and (declared is None or len(jobs)==count) and raw==len(jobs)
+    empty_confirmed=complete and not jobs and (stats.get('completion')=='empty_feed_confirmed' or (declared==0 and stats.get('reader') not in ('public_html','generic_html')) or (stats.get('reader')=='workday_api' and bool(stats.get('searches')) and all(x.get('advertised_total')==0 for x in stats['searches'])))
     reasons = []
-    if not jobs: reasons.append('empty_unverified')
-    if title_ratio < .95: reasons.append('usable_title_url_below_95_percent')
-    if location_ratio < .80: reasons.append('explicit_location_below_80_percent')
+    if not jobs and not empty_confirmed: reasons.append('empty_unverified')
+    if not empty_confirmed and title_ratio < .95: reasons.append('usable_title_url_below_95_percent')
+    if not empty_confirmed and location_ratio < .80: reasons.append('explicit_location_below_80_percent')
     if not complete: reasons.append('pagination_incomplete_or_unknown')
     expected = expected_locations or []
     expected_matches = sum(any(str(x).casefold() in str(j.get('location', '')).casefold() for x in expected) for j in jobs)
     return dict(raw=raw, extracted=len(jobs), usable=usable, with_location=located,
                 usable_ratio=round(title_ratio, 4), location_ratio=round(location_ratio, 4),
-                pagination=stats, pagination_complete=complete, expected_location_matches=expected_matches,
+                pagination=stats, pagination_complete=complete, empty_confirmed=empty_confirmed, expected_location_matches=expected_matches,
                 passes=not reasons, reasons=reasons)
 '''
 
