@@ -75,22 +75,23 @@ companies:
   - Taufkirchen
 - name: Infineon Technologies
   city: Munich
-  careers_url: https://jobs.infineon.com/careers
-  ats: auto
+  careers_url: https://jobs.infineon.com/careers?location=Munich
+  ats: eightfold
   board_token: infineon.com
   enabled: true
   priority: 2
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
   - München
   - Ottobrunn
   - Taufkirchen
+  - Neubiberg
 - name: MTU Aero Engines
   city: Munich
   careers_url: https://www.mtu.de/de/karriere/jobboerse/
@@ -788,15 +789,15 @@ companies:
   - Taufkirchen
 - name: GSK Munich
   city: Munich
-  careers_url: https://jobs.gsk.com/
-  ats: workday
+  careers_url: https://jobs.gsk.com/de/de/search-results
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 2
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: not_reverified
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -1168,16 +1169,16 @@ companies:
   - Taufkirchen
 - name: FINN
   city: Munich
-  careers_url: https://www.finn.com/en-DE/careers
-  ats: auto
-  board_token: ''
+  careers_url: https://jobs.lever.co/finn
+  ats: lever
+  board_token: finn
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -1186,16 +1187,16 @@ companies:
   - Taufkirchen
 - name: Scalable Capital
   city: Munich
-  careers_url: https://scalable.capital/en/careers
-  ats: auto
-  board_token: ''
+  careers_url: https://careers.smartrecruiters.com/ScalableGmbH
+  ats: smartrecruiters
+  board_token: ScalableGmbH
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -1222,16 +1223,16 @@ companies:
   - Taufkirchen
 - name: Orbem
   city: Munich
-  careers_url: https://orbem.ai/careers/
-  ats: auto
-  board_token: ''
+  careers_url: https://jobs.ashbyhq.com/orbem
+  ats: ashby
+  board_token: orbem
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -1258,16 +1259,16 @@ companies:
   - Taufkirchen
 - name: Egym
   city: Munich
-  careers_url: https://egym.com/int/jobs
-  ats: public_board
-  board_token: ''
+  careers_url: https://egym.jobs.personio.de/
+  ats: personio
+  board_token: egym
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
   verification_status: replacement_route_github_pending
-  source_origin: original_config
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -1312,22 +1313,23 @@ companies:
   - Taufkirchen
 - name: DeepDrive
   city: Munich
-  careers_url: https://deepdrive.tech/careers/
-  ats: auto
-  board_token: ''
+  careers_url: https://deepdrive-gmbh.jobs.personio.de/
+  ats: personio
+  board_token: deepdrive-gmbh
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
   - München
   - Ottobrunn
   - Taufkirchen
+  - Garching
 - name: Building Radar
   city: Munich
   careers_url: https://building-radar.jobs.personio.de/?language=en
@@ -1348,8 +1350,8 @@ companies:
   - Taufkirchen
 - name: Tado
   city: Munich
-  careers_url: https://tado.jobs.personio.com/?language=en
-  ats: personio
+  careers_url: https://jobs.workable.com/company/aNSv1cNC8vCJ6CvvqSoLe9/jobs-at-tado
+  ats: workable
   board_token: tado
   enabled: true
   priority: 2
@@ -1402,16 +1404,16 @@ companies:
   - Taufkirchen
 - name: NavVis
   city: Munich
-  careers_url: https://www.navvis.com/careers
-  ats: auto
-  board_token: ''
+  careers_url: https://job-boards.eu.greenhouse.io/navvis
+  ats: greenhouse
+  board_token: navvis
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -2050,7 +2052,7 @@ companies:
   - Taufkirchen
 - name: EDAG Group
   city: Munich
-  careers_url: https://www.edag.com/de/karriere/stellenanzeigen
+  careers_url: https://careers.edag.com/job/?locale=de_DE
   ats: public_board
   board_token: ''
   enabled: true
@@ -2123,15 +2125,15 @@ companies:
   - Taufkirchen
 - name: Novartis Munich
   city: Munich
-  careers_url: https://novartis.wd3.myworkdayjobs.com/Internal_Careers_for_Acquired_Entities
-  ats: workday
+  careers_url: https://www.novartis.com/de-de/careers/career-search/tag/LOC_DE
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -2303,16 +2305,16 @@ companies:
   - Taufkirchen
 - name: DataGuard
   city: Munich
-  careers_url: https://www.dataguard.com/careers/
-  ats: auto
-  board_token: ''
+  careers_url: https://jobs.ashbyhq.com/dataguard
+  ats: ashby
+  board_token: dataguard
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
-  source_origin: original_config
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -2936,12 +2938,12 @@ companies:
   careers_url: https://voltstorage.jobs.personio.de/
   ats: personio
   board_token: voltstorage
-  enabled: true
+  enabled: false
   priority: 2
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_needs_manual_review_2026-11-27
+  verification_status: source_retired_assets_acquired
   source_origin: original_config
   expected_locations:
   - Munich
@@ -3527,15 +3529,15 @@ companies:
   - Taufkirchen
 - name: Stadtsparkasse Muenchen
   city: Munich
-  careers_url: https://sskm.helixjobs.com/_/jobad?prj=100059P14
-  ats: auto
+  careers_url: https://sskm.helixjobs.com/_/joblist
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -3689,15 +3691,15 @@ companies:
   - Taufkirchen
 - name: Workpath
   city: Munich
-  careers_url: https://workpath.jobs.personio.de/
-  ats: personio
-  board_token: workpath
+  careers_url: https://workpath.jobs.personio.de/?language=en
+  ats: public_board
+  board_token: ''
   enabled: true
   priority: 2
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_verified_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: original_config
   expected_locations:
   - Munich
@@ -4445,15 +4447,15 @@ companies:
   - Taufkirchen
 - name: HTM Group
   city: Munich
-  careers_url: https://www.heristo-karriere.de/stellenmarkt/system-engineer-systemadministrator-datacenter-cloud-mwd
-  ats: auto
+  careers_url: https://www.heristo-karriere.de/heristo-gruppe/htm-group?page=0
+  ats: public_board
   board_token: ''
   enabled: true
   priority: 3
   sector:
   - general
   detail_fetch_mode: matched_only
-  verification_status: link_fixed_2026-11-27
+  verification_status: replacement_route_github_pending
   source_origin: verify_careers_autofix
   expected_locations:
   - Munich
@@ -6709,7 +6711,7 @@ companies:
   - München
   - Garching
   source_seconds: 55
-  max_pages: 12
+  max_pages: 20
 - name: THOST Projektmanagement
   city: Munich
   careers_url: https://thost.de/jobs/
@@ -7475,7 +7477,7 @@ companies:
   - Muenchen
   - München
   source_seconds: 45
-  max_pages: 12
+  max_pages: 20
 - name: Siemens Mobility
   city: Munich
   careers_url: https://jobs.siemens.com/en_US/externaljobs/SearchJobs/?42394=22162546&42394_format=17553&listFilterMode=1&folderRecordsPerPage=6
@@ -7979,9 +7981,9 @@ companies:
   max_pages: 12
 - name: ALTEN Germany
   city: Munich
-  careers_url: https://www.alten-germany.de/jobboerse-finde-deinen-traumjob/
-  ats: public_board
-  board_token: ''
+  careers_url: https://careers.smartrecruiters.com/ALTEN
+  ats: smartrecruiters
+  board_token: ALTEN
   enabled: true
   priority: 3
   sector:
@@ -8015,16 +8017,16 @@ companies:
   max_pages: 12
 - name: Kaia Health
   city: Munich
-  careers_url: https://www.kaiahealth.com/careers/
-  ats: auto
-  board_token: ''
+  careers_url: https://careers.smartrecruiters.com/KaiaHealth
+  ats: smartrecruiters
+  board_token: KaiaHealth
   enabled: true
   priority: 3
   sector:
   - digital health
   detail_fetch_mode: matched_only
-  verification_status: ai_suggested_unverified_2026-12-01
-  source_origin: munich_area_expansion_2026-12-01
+  verification_status: replacement_route_github_pending
+  source_origin: verify_careers_autofix
   expected_locations:
   - Munich
   - Muenchen
@@ -8532,6 +8534,154 @@ companies:
   - München
   source_seconds: 45
   max_pages: 12
+- name: SINN Power GmbH
+  city: Munich
+  careers_url: https://sinn-power.jobs.personio.de/?language=de
+  ats: personio
+  board_token: sinn-power
+  enabled: true
+  priority: 1
+  sector:
+  - sustainability
+  - renewables
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-12-02
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Gauting
+  source_seconds: 45
+  max_pages: 12
+- name: Vogel
+  city: Munich
+  careers_url: https://jobs.ashbyhq.com/Vogel/
+  ats: ashby
+  board_token: vogel
+  enabled: true
+  priority: 2
+  sector:
+  - operations and transformation
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-12-02
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: TSMG
+  city: Munich
+  careers_url: https://jobs.lever.co/tsmg/?location=Munich
+  ats: lever
+  board_token: tsmg
+  enabled: true
+  priority: 2
+  sector:
+  - mobility and operations
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-12-02
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 12
+- name: fonio
+  city: Munich
+  careers_url: https://jobs.ashbyhq.com/Fonio
+  ats: ashby
+  board_token: fonio
+  enabled: true
+  priority: 3
+  sector:
+  - enterprise AI software
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-12-02
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 25
+  max_pages: 12
+- name: Munique
+  city: Munich
+  careers_url: https://munique.jobs.personio.de/?language=de
+  ats: personio
+  board_token: munique
+  enabled: true
+  priority: 3
+  sector:
+  - digital services
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-12-02
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 25
+  max_pages: 12
+- name: RISE PARTNERS
+  city: Munich
+  careers_url: https://rise-partners.jobs.personio.de/?language=en
+  ats: personio
+  board_token: rise-partners
+  enabled: true
+  priority: 3
+  sector:
+  - professional services
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-12-02
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 25
+  max_pages: 12
+- name: dean&david Munich
+  city: Munich
+  careers_url: https://deananddavid-muenchen.jobs.personio.de/
+  ats: personio
+  board_token: deananddavid-muenchen
+  enabled: true
+  priority: 3
+  sector:
+  - food service operations
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-12-02
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  - Gräfelfing
+  - Graefelfing
+  source_seconds: 25
+  max_pages: 12
+- name: Snowflake
+  city: Munich
+  careers_url: https://careers.snowflake.com/us/en/emea-jobs?s=1
+  ats: public_board
+  board_token: ''
+  enabled: true
+  priority: 2
+  sector:
+  - data and AI
+  detail_fetch_mode: matched_only
+  verification_status: public_board_evidence_github_pending_2026-12-02
+  source_origin: munich_employer_expansion
+  expected_locations:
+  - Munich
+  - Muenchen
+  - München
+  source_seconds: 45
+  max_pages: 25
 
 scrape_schedule:
   priority_1:
