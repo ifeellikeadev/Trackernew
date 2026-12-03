@@ -2455,7 +2455,7 @@ def _host(url):
 
 def _retry_delay(response, attempt):
     from email.utils import parsedate_to_datetime
-    raw = response.headers.get('Retry-After', '') if response is not None else ''
+    raw = (getattr(response, 'headers', None) or {}).get('Retry-After', '')
     try:
         return max(0.0, float(raw))
     except (ValueError, TypeError):
