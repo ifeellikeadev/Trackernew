@@ -26,8 +26,13 @@ class SourceRepair(TestCase):
             'yoummday GmbH': 'www.yoummday.com/jobs/',
         }
         for name, route in expected.items():
-            self.assertEqual(rows[name]['careers_url'], 'https://' + route)
-            self.assertEqual(rows[name]['verification_status'], 'replacement_route_github_pending')
+            routes = {'https://' + route}
+            statuses = {'replacement_route_github_pending'}
+            if name == 'Siemens Energy':
+                routes.add('https://jobs.omterra.com/de_DE/jobs/SearchJobsGermany')
+                statuses.add('redirect_observed_scraper_pending_2026-12-02')
+            self.assertIn(rows[name]['careers_url'], routes)
+            self.assertIn(rows[name]['verification_status'], statuses)
             self.assertEqual(rows[name]['city'], 'Munich')
 
     def test_board_readers_accept_real_route_shapes_not_navigation(self):

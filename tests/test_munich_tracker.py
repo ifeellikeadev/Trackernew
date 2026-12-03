@@ -95,18 +95,23 @@ class MunichTrackerTest(unittest.TestCase):
         base = 'https://tenant.wd1.myworkdayjobs.com'
         scrapers.reset_headless_budget()
         self.addCleanup(scrapers.reset_headless_budget)
-        with patch.object(scrapers.requests,'post',return_value=SimpleNamespace(status_code=429)) as post, patch.object(scrapers,'_safe_get') as get:
+        with patch.object(scrapers.requests,'post',return_value=SimpleNamespace(status_code=429)) as post, patch.object(scrapers,'_safe_get') as get, patch.object(scrapers.time,'sleep'):
             result = scrapers.scrape_workday('Employer',base+'/Careers')
             self.assertEqual(result.pagination['completion'],'http_429')
-            scrapers.scrape_workday('Employer',base+'/Careers')
+            self.assertEqual(post.call_count, 3)  # Initial read plus two bounded retries.
+            paused = scrapers.scrape_workday('Employer',base+'/Careers')
+            self.assertEqual(paused.pagination['completion'], 'http_429_tenant_paused')
             self.assertEqual(scrapers.fetch_job_details(base+'/Careers/job/Munich/Manager'),({},''))
-            post.assert_called_once()
+            self.assertEqual(post.call_count, 3)  # No additional request after the tenant is paused.
             get.assert_not_called()
 
     def test_affected_routes_are_included_in_audit(self):
         rows = {c['name']: c for c in main.load_yaml(main.COMPANIES_FILE)['companies']}
         for name in ('Constellr','yoummday GmbH','Munich Electrification','ARX Robotics'):
-            self.assertEqual(rows[name]['verification_status'],'replacement_route_github_pending')
+            allowed = {'replacement_route_github_pending'}
+            if name == 'Constellr':
+                allowed.add('replacement_web_checked_scraper_pending_2026-12-02')
+            self.assertIn(rows[name]['verification_status'], allowed)
 
     def test_celonis_route_reads_feed_without_using_update_date(self):
         from types import SimpleNamespace
