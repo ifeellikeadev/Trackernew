@@ -9,7 +9,9 @@ def main():
     parser.add_argument('--tier',choices=['all','daily','2','scheduled'])
     parser.add_argument('--companies',nargs='+',help='Exact company names, quoted when containing spaces')
     parser.add_argument('--check-config',action='store_true',help='Validate configuration without network requests')
+    parser.add_argument('--health-only',action='store_true',help='Write health report and review CSV without updating the workbook or website')
     args=parser.parse_args()
+    if args.health_only:os.environ['SCRAPE_HEALTH_ONLY']='1'
     if args.tier:os.environ['SCRAPE_TIER']=args.tier
     if args.companies:os.environ['SCRAPE_COMPANIES']=','.join(args.companies)
     if args.check_config:
