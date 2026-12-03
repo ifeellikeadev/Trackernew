@@ -934,6 +934,7 @@ companies:
   - Ottobrunn
   - Taufkirchen
 - name: Serviceplan Group
+  audit_group: serviceplan
   city: Munich
   careers_url: https://serviceplan.softgarden.io/en/vacancies
   ats: public_board
@@ -954,6 +955,7 @@ companies:
   source_seconds: 120
   max_pages: 30
 - name: Mediaplus
+  audit_group: serviceplan
   city: Munich
   careers_url: https://www.house-of-communication.com/de/en/career.html
   ats: auto
